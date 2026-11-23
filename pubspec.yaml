@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 name: smart_medication_system
+=======
+name: untitled21
+>>>>>>> 46f75a7671be6792912875838013de2488359730
 description: "A new Flutter project."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -34,6 +38,7 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+<<<<<<< HEAD
   firebase_core: ^5.1.0
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.1.0
@@ -43,6 +48,13 @@ dependencies:
   file_picker: ^13.4.0
   cached_network_image: ^4.0.7
   url_launcher: ^6.3.1
+=======
+  url_launcher: ^6.3.3
+  geolocator: ^14.1.2
+  share_plus: ^13.3.1
+  file_picker: ^13.4.1
+  image_picker: ^1.2.4
+>>>>>>> 46f75a7671be6792912875838013de2488359730
 
 dev_dependencies:
   flutter_test:
@@ -67,8 +79,13 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
+<<<<<<< HEAD
   assets:
      - assets/images/
+=======
+  # assets:
+  #   - images/a_dot_burr.jpeg
+>>>>>>> 46f75a7671be6792912875838013de2488359730
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
