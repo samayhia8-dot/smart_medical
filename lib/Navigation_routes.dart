@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:smart_medication_system/screens/chatai_screen.dart';
-import 'package:smart_medication_system/screens/doctor/Doctor_Post.dart';
+import 'package:smart_medication_system/screens/doctor/doctor_Post.dart';
 import 'package:smart_medication_system/screens/doctor/doctor_profile.dart';
 import 'package:smart_medication_system/screens/doctor/doctor_settings.dart';
 import 'package:smart_medication_system/screens/emergency_screen.dart';

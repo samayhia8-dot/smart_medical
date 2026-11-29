@@ -18,10 +18,10 @@ class _MainScreenState extends State<MainScreen> {
   static const kBg = Color(0xFFF2FCFC);
 
   final List<Widget> _pages = [
-    const DoctorDashboard(),
+     DoctorDashboard(),
      MessagesScreen(),
-    const DoctorProfileScreen(),
-    const SettingsScreen()
+     DoctorProfileScreen(),
+     SettingsScreen()
   ];
 
   @override
@@ -46,14 +46,14 @@ class _MainScreenState extends State<MainScreen> {
                   backgroundColor: Colors.white,
                   selectedItemColor: kTeal,
                   unselectedItemColor: kBlue,
-                  selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  unselectedLabelStyle: const TextStyle(fontSize: 11),
+                  selectedLabelStyle:  TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  unselectedLabelStyle:  TextStyle(fontSize: 11),
                   onTap: (index) => setState(() => _currentIndex = index),
                   items: [
-                    BottomNavigationBarItem(icon: const Icon(Icons.home), label: 'home'.tr()), // 👈 رجعت أهي مباشرة ونظيفة!
-                    BottomNavigationBarItem(icon: const Icon(Icons.event_available), label: 'patients'.tr()),
-                    BottomNavigationBarItem(icon: const Icon(Icons.person_outline), label: 'profile'.tr()),
-                    BottomNavigationBarItem(icon: const Icon(Icons.settings), label: 'settings'.tr()),
+                    BottomNavigationBarItem(icon:  Icon(Icons.home), label: 'home'.tr()),
+                    BottomNavigationBarItem(icon:  Icon(Icons.event_available), label: 'patients'.tr()),
+                    BottomNavigationBarItem(icon:  Icon(Icons.person_outline), label: 'profile'.tr()),
+                    BottomNavigationBarItem(icon:  Icon(Icons.settings), label: 'settings'.tr()),
                   ],
                 ),
               ),
