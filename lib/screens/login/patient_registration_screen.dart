@@ -1,7 +1,11 @@
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 
 class PatientRegistrationScreen extends StatefulWidget {
   const PatientRegistrationScreen({super.key});
@@ -29,6 +33,8 @@ class _PatientRegistrationScreenState
   bool _isLoading = false;
   bool _isPasswordHidden = true;
 
+  File? _profileImage;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -39,6 +45,34 @@ class _PatientRegistrationScreenState
     super.dispose();
   }
 
+  // اختيار صورة المريض من الاستديو
+  Future<void> _pickProfileImage() async {
+    try {
+      final ImagePicker picker = ImagePicker();
+
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1200,
+      );
+
+      if (image != null && mounted) {
+        setState(() {
+          _profileImage = File(image.path);
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not select image: $e'),
+        ),
+      );
+    }
+  }
+
+  // إنشاء حساب المريض وحفظ بياناته وصورته
   Future<void> _createAccount() async {
     if (_isLoading) return;
 
@@ -51,6 +85,7 @@ class _PatientRegistrationScreenState
     User? user;
 
     try {
+      // إنشاء حساب Firebase Authentication
       final credential = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(
         email: _emailController.text.trim(),
@@ -63,7 +98,22 @@ class _PatientRegistrationScreenState
         throw Exception('Firebase did not return a user.');
       }
 
-      // Save the patient's information in Cloud Firestore.
+      // رفع صورة المريض إلى Firebase Storage
+      String? profileImageUrl;
+
+      if (_profileImage != null) {
+        final storageRef = FirebaseStorage.instance
+            .ref()
+            .child('patients/${user.uid}/profile.jpg');
+
+        final uploadTask = await storageRef.putFile(
+          _profileImage!,
+        );
+
+        profileImageUrl = await uploadTask.ref.getDownloadURL();
+      }
+
+      // حفظ بيانات المريض ورابط الصورة في Firestore
       await FirebaseFirestore.instance
           .collection('patients')
           .doc(user.uid)
@@ -73,6 +123,7 @@ class _PatientRegistrationScreenState
         'email': user.email,
         'phoneNumber': _phoneController.text.trim(),
         'doctorId': _doctorIdController.text.trim(),
+        'profileImageUrl': profileImageUrl,
         'role': 'patient',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -86,13 +137,13 @@ class _PatientRegistrationScreenState
         ),
       );
 
-      // Navigate to the patient login screen.
+      // الانتقال إلى صفحة المريض
       Navigator.pushNamedAndRemoveUntil(
         context,
         '/patientProfile',
             (route) => false,
-
       );
+
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
 
@@ -122,18 +173,35 @@ class _PatientRegistrationScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
+
     } on FirebaseException catch (e) {
+      // حذف الحساب لو فشل رفع الصورة أو حفظ البيانات
+      if (user != null) {
+        try {
+          await user.delete();
+        } catch (_) {}
+      }
+
       if (!mounted) return;
 
       final message = e.code == 'permission-denied'
-          ? 'Account authentication succeeded, but Firestore denied '
-          'saving the profile. Check your Firestore security rules.'
+          ? 'Firebase denied the operation. Check your Storage and Firestore rules.'
           : 'Unable to save patient data: ${e.message ?? e.code}';
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 5),
+        ),
       );
+
     } catch (e) {
+      if (user != null) {
+        try {
+          await user.delete();
+        } catch (_) {}
+      }
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -141,6 +209,7 @@ class _PatientRegistrationScreenState
           content: Text('Something went wrong. Please try again.'),
         ),
       );
+
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -152,6 +221,7 @@ class _PatientRegistrationScreenState
     if (value == null || value.trim().isEmpty) {
       return '$fieldName is required';
     }
+
     return null;
   }
 
@@ -197,7 +267,6 @@ class _PatientRegistrationScreenState
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(11),
-
         borderSide: const BorderSide(color: Colors.red),
       ),
     );
@@ -303,7 +372,9 @@ class _PatientRegistrationScreenState
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+
                         const SizedBox(height: 5),
+
                         const Text(
                           'Create your patient account',
                           style: TextStyle(
@@ -314,47 +385,45 @@ class _PatientRegistrationScreenState
 
                         const SizedBox(height: 20),
 
-                        // Profile picture placeholder
-                        Container(
-                          width: 100,
-                          height: 100,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFFD5F7F6),
-                          ),
-                          child: const Icon(
-                            Icons.person_outline,
-                            color: PatientRegistrationScreen.primaryBlue,
-                            size: 35,
+                        // Profile Picture
+                        GestureDetector(
+                          onTap: _isLoading ? null : _pickProfileImage,
+                          child: CircleAvatar(
+                            radius: 50,
+                            backgroundColor: const Color(0xFFD5F7F6),
+                            backgroundImage: _profileImage != null
+                                ? FileImage(_profileImage!)
+                                : null,
+                            child: _profileImage == null
+                                ? const Icon(
+                              Icons.person_outline,
+                              color: PatientRegistrationScreen.primaryBlue,
+                              size: 35,
+                            )
+                                : null,
                           ),
                         ),
 
                         const SizedBox(height: 8),
 
-                        // Photo selection is not implemented yet.
+                        // Add Photo Button
                         InkWell(
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Photo selection will be added later.',
-                                ),
-                              ),
-                            );
-                          },
+                          onTap: _isLoading ? null : _pickProfileImage,
                           borderRadius: BorderRadius.circular(20),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 5,
+                              horizontal: 10,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
                               color: PatientRegistrationScreen.green,
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Text(
-                              'Add Photo',
-                              style: TextStyle(
+                            child: Text(
+                              _profileImage == null
+                                  ? 'Add Photo'
+                                  : 'Change Photo',
+                              style: const TextStyle(
                                 fontSize: 11,
                                 color: Colors.white,
                                 fontWeight: FontWeight.w500,
@@ -365,6 +434,7 @@ class _PatientRegistrationScreenState
 
                         const SizedBox(height: 22),
 
+                        // Full Name
                         _buildField(
                           hint: 'Full Name',
                           icon: Icons.person_outline,
@@ -375,6 +445,7 @@ class _PatientRegistrationScreenState
 
                         const SizedBox(height: 12),
 
+                        // Email
                         _buildField(
                           hint: 'Email Address',
                           icon: Icons.mail_outline,
@@ -383,6 +454,7 @@ class _PatientRegistrationScreenState
                           validator: (value) {
                             final requiredError =
                             _validateRequired(value, 'Email');
+
                             if (requiredError != null) {
                               return requiredError;
                             }
@@ -401,6 +473,7 @@ class _PatientRegistrationScreenState
 
                         const SizedBox(height: 12),
 
+                        // Phone
                         _buildField(
                           hint: 'UAE Mobile Number',
                           icon: Icons.phone_outlined,
@@ -412,7 +485,7 @@ class _PatientRegistrationScreenState
 
                         const SizedBox(height: 12),
 
-                        // Optional: referring doctor's ID
+                        // Doctor ID
                         _buildField(
                           hint: "The doctor's ID (optional)",
                           icon: Icons.badge_outlined,
@@ -421,6 +494,7 @@ class _PatientRegistrationScreenState
 
                         const SizedBox(height: 12),
 
+                        // Password
                         _buildField(
                           hint: 'Password',
                           icon: Icons.lock_outline,
@@ -429,6 +503,7 @@ class _PatientRegistrationScreenState
                           validator: (value) {
                             final requiredError =
                             _validateRequired(value, 'Password');
+
                             if (requiredError != null) {
                               return requiredError;
                             }
@@ -457,6 +532,7 @@ class _PatientRegistrationScreenState
 
                         const SizedBox(height: 22),
 
+                        // Create Account Button
                         SizedBox(
                           width: double.infinity,
                           height: 48,
@@ -471,8 +547,7 @@ class _PatientRegistrationScreenState
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: PatientRegistrationScreen
-                                      .primaryBlue
+                                  color: PatientRegistrationScreen.primaryBlue
                                       .withValues(alpha: 0.15),
                                   blurRadius: 12,
                                   offset: const Offset(0, 5),

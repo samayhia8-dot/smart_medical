@@ -1,7 +1,10 @@
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 
 class AppColors {
   static const navy = Color(0xFF14295B);
@@ -33,10 +36,12 @@ class _DoctorRegistrationScreenState
   final _emailController = TextEditingController();
   final _addressController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _experienceController = TextEditingController();
 
   bool obscure = true;
   bool isLoading = false;
   String? specialization;
+  File? _profileImage;
 
   final List<String> specs = const [
     'Cardiology',
@@ -53,7 +58,32 @@ class _DoctorRegistrationScreenState
     _emailController.dispose();
     _addressController.dispose();
     _passwordController.dispose();
+    _experienceController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickProfileImage() async {
+    try {
+      final picker = ImagePicker();
+
+      final image = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1200,
+      );
+
+      if (image != null && mounted) {
+        setState(() {
+          _profileImage = File(image.path);
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not select image: $e')),
+      );
+    }
   }
 
   Future<void> registerDoctor() async {
@@ -79,6 +109,9 @@ class _DoctorRegistrationScreenState
       final fullName = _nameController.text.trim();
       final clinicAddress = _addressController.text.trim();
 
+      final yearsExperience =
+          int.tryParse(_experienceController.text.trim()) ?? 0;
+
       final credential = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(
         email: email,
@@ -91,6 +124,17 @@ class _DoctorRegistrationScreenState
         throw Exception('Could not create the doctor account.');
       }
 
+      String? profileImageUrl;
+
+      if (_profileImage != null) {
+        final storageRef = FirebaseStorage.instance
+            .ref()
+            .child('doctors/${newUser.uid}/profile.jpg');
+
+        final uploadTask = await storageRef.putFile(_profileImage!);
+        profileImageUrl = await uploadTask.ref.getDownloadURL();
+      }
+
       await FirebaseFirestore.instance
           .collection('doctors')
           .doc(newUser.uid)
@@ -100,6 +144,8 @@ class _DoctorRegistrationScreenState
         'email': email,
         'specialization': specialization,
         'clinicAddress': clinicAddress,
+        'yearsExperience': yearsExperience,
+        'profileImageUrl': profileImageUrl,
         'role': 'doctor',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -109,13 +155,12 @@ class _DoctorRegistrationScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Doctor account created and data saved successfully!',
+            'Doctor account created successfully!',
           ),
           backgroundColor: Colors.green,
         ),
       );
 
-      // Return to the doctor login screen after successful registration.
       Navigator.pushNamedAndRemoveUntil(
         context,
         '/doctorLogin',
@@ -134,7 +179,7 @@ class _DoctorRegistrationScreenState
           message = 'Please enter a valid email address.';
           break;
         case 'weak-password':
-          message = 'Password must be at least 6 characters.';
+          message = 'Please choose a stronger password.';
           break;
         case 'network-request-failed':
           message = 'Check your internet connection.';
@@ -147,15 +192,10 @@ class _DoctorRegistrationScreenState
         SnackBar(content: Text(message)),
       );
     } catch (e) {
-      // If Auth succeeded but saving the profile failed,
-      // remove the newly created Auth account to avoid
-      // leaving an account without its Firestore profile.
       if (newUser != null) {
         try {
           await newUser.delete();
-        } catch (_) {
-          // If deletion fails, the Auth account may remain.
-        }
+        } catch (_) {}
       }
 
       if (!mounted) return;
@@ -235,7 +275,9 @@ class _DoctorRegistrationScreenState
                       const SizedBox(width: 22),
                     ],
                   ),
+
                   const SizedBox(height: 40),
+
                   const Text(
                     'Doctor Registration',
                     style: TextStyle(
@@ -244,7 +286,9 @@ class _DoctorRegistrationScreenState
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+
                   const SizedBox(height: 8),
+
                   const Text(
                     'Create your doctor account',
                     style: TextStyle(
@@ -252,10 +296,65 @@ class _DoctorRegistrationScreenState
                       fontSize: 14,
                     ),
                   ),
-                  const SizedBox(height: 32),
 
-                  // These boxes are visual placeholders.
-                  // Actual file uploads are not implemented yet.
+                  const SizedBox(height: 24),
+
+                  GestureDetector(
+                    onTap: isLoading ? null : _pickProfileImage,
+                    child: Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 48,
+                          backgroundColor: AppColors.iconBg,
+                          backgroundImage: _profileImage != null
+                              ? FileImage(_profileImage!)
+                              : null,
+                          child: _profileImage == null
+                              ? const Icon(
+                            Icons.person_outline,
+                            color: AppColors.blue,
+                            size: 42,
+                          )
+                              : null,
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.green,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.add_a_photo_outlined,
+                                color: Colors.white,
+                                size: 14,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _profileImage == null
+                                    ? 'Add Profile Photo'
+                                    : 'Change Photo',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 28),
+
                   const Row(
                     children: [
                       Expanded(
@@ -287,6 +386,7 @@ class _DoctorRegistrationScreenState
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 14),
 
                   field(
@@ -310,9 +410,11 @@ class _DoctorRegistrationScreenState
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 14),
 
                   dropdown(),
+
                   const SizedBox(height: 14),
 
                   field(
@@ -326,6 +428,30 @@ class _DoctorRegistrationScreenState
                       return null;
                     },
                   ),
+
+                  const SizedBox(height: 14),
+
+                  // Optional Years of Experience
+                  field(
+                    icon: Icons.workspace_premium,
+                    hint: 'Years of Experience (Optional)',
+                    controller: _experienceController,
+                    keyboard: TextInputType.number,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return null;
+                      }
+
+                      final years = int.tryParse(value.trim());
+
+                      if (years == null || years < 0) {
+                        return 'Enter a valid number of years';
+                      }
+
+                      return null;
+                    },
+                  ),
+
                   const SizedBox(height: 36),
 
                   field(
@@ -357,6 +483,7 @@ class _DoctorRegistrationScreenState
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 36),
 
                   SizedBox(
@@ -422,6 +549,7 @@ class _DoctorRegistrationScreenState
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 40),
                 ],
               ),
@@ -593,6 +721,7 @@ class LogoPainter extends CustomPainter {
     canvas.drawPath(crescent, navy);
     canvas.drawPath(blob, navy);
     canvas.drawPath(leaf, green);
+
     canvas.restore();
   }
 
