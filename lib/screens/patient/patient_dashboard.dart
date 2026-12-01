@@ -13,7 +13,6 @@ const kBg = Color(0xFFF0FBFB);
 class PatientDashboard extends StatelessWidget {
   const PatientDashboard({super.key});
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -155,6 +154,7 @@ class PatientDashboard extends StatelessWidget {
               children: [
                 const Text('Good Morning,',
                     style: TextStyle(color: Colors.white, fontSize: 13)),
+
                 const Text('Abdulrahman',
                     style: TextStyle(
                         color: Colors.white,
@@ -240,6 +240,7 @@ class PatientDashboard extends StatelessWidget {
       ],
     );
   }
+  
   Widget _medsList() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
@@ -285,11 +286,7 @@ class PatientDashboard extends StatelessWidget {
           itemCount: docs.length,
           itemBuilder: (context, index) {
             final data = docs[index].data() as Map<String, dynamic>;
-            return _medCard({
-              'name': (data['name'] ?? '').toString(),
-              'details': '${data['dosage'] ?? ''} • ${data['frequency'] ?? ''}',
-              'status': (data['status'] ?? 'Upcoming').toString(),
-            });
+           return _medCard(data);
           },
         );
       },
@@ -308,6 +305,20 @@ Widget _medCard(Map<String, String> m) {
       statusColor = Colors.red;
       statusIcon = Icons.cancel;
     }
+
+
+Widget _medCard(Map<String, String> m) {
+  final status = m['status']!;
+
+  Color statusColor = Colors.blue;
+  IconData statusIcon = Icons.access_time;
+  if (status == 'Taken') {
+    statusColor = Colors.green;
+    statusIcon = Icons.check_circle;
+  } else if (status == 'Missed') {
+    statusColor = Colors.red;
+    statusIcon = Icons.cancel;
+  }
 
   return Container(
     margin: const EdgeInsets.only(bottom: 10),

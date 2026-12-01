@@ -2,6 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
+
+import 'doctor_translator.dart';
+
 
 const kTeal = Color(0xFF009C9C);
 const kBlue = Color(0xFF0A5BA5);
@@ -15,6 +19,9 @@ class DoctorDashboard extends StatefulWidget {
 }
 
 class _DoctorDashboardState extends State<DoctorDashboard> {
+
+ 
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kBg,
@@ -207,7 +214,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               Text('View All >', style: TextStyle(color: kTeal, fontSize: 13)),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 10), 
           _appointmentsList(),
         ],
       ),
@@ -266,6 +273,23 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 Widget _appointmentRow(Map<String, dynamic> a) {
   final status = (a['status'] ?? '').toString();
   final statusColor = status == 'Confirmed' ? Colors.green : Colors.orange;
+          ListView.builder(
+              shrinkWrap: true,                           
+              physics: const NeverScrollableScrollPhysics(), 
+              itemCount: appointments.length,
+              itemBuilder: (context, index) {
+                final a = appointments[index];
+                return _appointmentRow(a);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+Widget _appointmentRow(Map<String, String> a) {
+  bool confirmed = a['status'] == 'Confirmed';
+  Color statusColor = confirmed ? Colors.green : Colors.orange;
 
   return Container(
     margin: const EdgeInsets.only(bottom: 6),
@@ -275,6 +299,7 @@ Widget _appointmentRow(Map<String, dynamic> a) {
         borderRadius: BorderRadius.circular(14)),
     child: Row(
       children: [
+
         const CircleAvatar(
           radius: 20,
           backgroundImage: AssetImage('assets/images/Patient.png'),
@@ -294,6 +319,7 @@ Widget _appointmentRow(Map<String, dynamic> a) {
             ],
           ),
         ),
+
         Text((a['time'] ?? '').toString(),
             style: const TextStyle(
                 fontSize: 12, fontWeight: FontWeight.bold, color: kBlue)),
@@ -308,6 +334,7 @@ Widget _appointmentRow(Map<String, dynamic> a) {
           decoration: BoxDecoration(
               color: statusColor.withOpacity(0.12),
               borderRadius: BorderRadius.circular(20)),
+
           child: Text(status,
               style: TextStyle(fontSize: 11, color: statusColor)),
         ),
