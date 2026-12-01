@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../doctor/doctor_settings.dart';
 import '../emergency_screen.dart';
@@ -10,19 +12,6 @@ const kBg = Color(0xFFF0FBFB);
 
 class PatientDashboard extends StatelessWidget {
   const PatientDashboard({super.key});
-
-  final List<Map<String, String>> meds = const [
-  {
-    'name': 'Metformin 500mg',
-    'details': '08:00 AM • 1 Tablet • After Breakfast',
-    'status': 'Taken',
-  },
-  {
-    'name': 'Vitamin D 1000 IU',
-    'details': '12:00 PM • 1 Capsule • After Lunch',
-    'status': 'Upcoming',
-  },
-];
 
   @override
   Widget build(BuildContext context) {
@@ -42,16 +31,7 @@ class PatientDashboard extends StatelessWidget {
               const SizedBox(height: 20),
               _sectionTitle(),
               const SizedBox(height: 12),
-
-              ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: meds.length,
-                  itemBuilder: (context, index) {
-                    final m = meds[index];
-                    return _medCard(m);
-                  },
-                  ),
+               _medsList(),
               const SizedBox(height: 8),
               _doctorCard(context),
               const SizedBox(height: 20),
@@ -174,7 +154,8 @@ class PatientDashboard extends StatelessWidget {
               children: [
                 const Text('Good Morning,',
                     style: TextStyle(color: Colors.white, fontSize: 13)),
-                const Text('Name',
+
+                const Text('Abdulrahman',
                     style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,
@@ -259,6 +240,72 @@ class PatientDashboard extends StatelessWidget {
       ],
     );
   }
+  
+  Widget _medsList() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (uid == null) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Please login again'),
+      );
+    }
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('patients')
+          .doc(uid)
+          .collection('medications')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Something went wrong'),
+          );
+        }
+
+        final docs = snapshot.data?.docs ?? [];
+
+        if (docs.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('No medications yet'),
+          );
+        }
+
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final data = docs[index].data() as Map<String, dynamic>;
+           return _medCard(data);
+          },
+        );
+      },
+    );
+  }
+
+Widget _medCard(Map<String, String> m) {
+    final status = m['status'] ?? 'Upcoming';
+
+    Color statusColor = Colors.blue;
+    IconData statusIcon = Icons.access_time;
+    if (status == 'Taken') {
+      statusColor = Colors.green;
+      statusIcon = Icons.check_circle;
+    } else if (status == 'Missed') {
+      statusColor = Colors.red;
+      statusIcon = Icons.cancel;
+    }
+
 
 Widget _medCard(Map<String, String> m) {
   final status = m['status']!;
