@@ -1,14 +1,14 @@
 
 import 'package:flutter/material.dart';
 
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+class PatentSettings extends StatefulWidget {
+  const PatentSettings({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<PatentSettings> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<PatentSettings> {
   bool notifications = true;
   bool medicationReminders = true;
 
