@@ -1,32 +1,20 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 const kTeal = Color(0xFF009C9C);
 const kBlue = Color(0xFF0A5BA5);
 const kBg = Color(0xFFF2FCFC);
 
-class DoctorDashboard extends StatelessWidget {
+class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({super.key});
 
-  final List<Map<String, String>> appointments = const [
-  {
-    'name': 'Sarah Mohamed',
-    'id': '#P-1042',
-    'time': '09:00 AM',
-    'type': 'Follow-up Consultation',
-    'status': 'Confirmed',
-    'image': 'patient_female.png',
-  },
-  {
-    'name': 'Omar Hassan',
-    'id': '#P-1038',
-    'time': '10:30 AM',
-    'type': 'New Consultation',
-    'status': 'Pending',
-    'image': 'patient_male.png',
-  },
-];
-
   @override
+   State<DoctorDashboard> createState() => _DoctorDashboardState();
+}
+
+class _DoctorDashboardState extends State<DoctorDashboard> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kBg,
@@ -49,21 +37,7 @@ class DoctorDashboard extends StatelessWidget {
           ),
         ),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 0,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        selectedItemColor: kTeal,
-        unselectedItemColor: kBlue,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline), label: 'My Patients'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.event_available), label: 'Appointments'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
-        ],
-      ),
+
     );
   }
 
@@ -103,25 +77,34 @@ class DoctorDashboard extends StatelessWidget {
     );
   }
 
-  Widget _welcomeCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [kTeal, Color(0xFF3DBFC4)]),
-        borderRadius: BorderRadius.circular(18),
-      ),
 
-      child: Stack(
-        children: [
-          Row(
+  Widget _welcomeCard() {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? {};
+        final name = data['fullName'] ?? '';
+        final specialty = data['specialization'] ?? '';
+        final imageUrl = data['imageUrl'] ?? '';
+
+        final ImageProvider photo = imageUrl.toString().isNotEmpty
+            ? NetworkImage(imageUrl)
+            : const AssetImage('assets/images/male_doctor.png');
+
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [kTeal, Color(0xFF3DBFC4)]),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 48,
                 backgroundColor: Colors.white,
-                child: CircleAvatar(
-                  radius: 44,
-                  backgroundImage: AssetImage('assets/images/male_doctor.png'),
-                ),
+                child: CircleAvatar(radius: 44, backgroundImage: photo),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -131,8 +114,8 @@ class DoctorDashboard extends StatelessWidget {
                     const Text('Good Morning!',
                         style: TextStyle(color: Colors.white, fontSize: 14)),
                     const SizedBox(height: 4),
-                    const Text('Dr. Ahmed El-Sayed',
-                        style: TextStyle(
+                    Text('Dr. $name',
+                        style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
                             fontWeight: FontWeight.bold)),
@@ -140,13 +123,12 @@ class DoctorDashboard extends StatelessWidget {
                         style: TextStyle(color: Colors.white, fontSize: 11)),
                     const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20)),
-                      child: const Text('Specialty: General Practitioner',
-                          style: TextStyle(
+                      child: Text('Specialty: $specialty',
+                          style: const TextStyle(
                               color: kTeal,
                               fontSize: 11,
                               fontWeight: FontWeight.bold)),
@@ -156,8 +138,8 @@ class DoctorDashboard extends StatelessWidget {
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -226,22 +208,64 @@ class DoctorDashboard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          ListView.builder(
-              shrinkWrap: true,                           // ← مهم
-              physics: const NeverScrollableScrollPhysics(), // ← مهم
-              itemCount: appointments.length,
-              itemBuilder: (context, index) {
-                final a = appointments[index];
-                return _appointmentRow(a);
-              },
-            ),
+          _appointmentsList(),
         ],
       ),
     );
   }
-Widget _appointmentRow(Map<String, String> a) {
-  bool confirmed = a['status'] == 'Confirmed';
-  Color statusColor = confirmed ? Colors.green : Colors.orange;
+  Widget _appointmentsList() {
+  final uid = FirebaseAuth.instance.currentUser?.uid;
+
+  if (uid == null) {
+    return  Padding(
+      padding: EdgeInsets.all(16),
+      child: Text('Please login again'),
+    );
+  }
+
+  return StreamBuilder<QuerySnapshot>(
+    stream: FirebaseFirestore.instance
+        .collection('appointments')
+        .where('doctorId', isEqualTo: uid)
+        .snapshots(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Padding(
+          padding: EdgeInsets.all(16),
+          child: CircularProgressIndicator(),
+        );
+      }
+      if (snapshot.hasError) {
+        return const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('Something went wrong'),
+        );
+      }
+
+      final docs = snapshot.data?.docs ?? [];
+
+      if (docs.isEmpty) {
+        return  Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('No appointments yet'),
+        );
+      }
+
+      return ListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: docs.length,
+        itemBuilder: (context, index) {
+          final data = docs[index].data() as Map<String, dynamic>;
+          return _appointmentRow(data);
+        },
+      );
+    },
+  );
+}
+Widget _appointmentRow(Map<String, dynamic> a) {
+  final status = (a['status'] ?? '').toString();
+  final statusColor = status == 'Confirmed' ? Colors.green : Colors.orange;
 
   return Container(
     margin: const EdgeInsets.only(bottom: 6),
@@ -251,9 +275,9 @@ Widget _appointmentRow(Map<String, String> a) {
         borderRadius: BorderRadius.circular(14)),
     child: Row(
       children: [
-        CircleAvatar(
+        const CircleAvatar(
           radius: 20,
-          backgroundImage: AssetImage('assets/images/${a['image']}'),
+          backgroundImage: AssetImage('assets/images/Patient.png'),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -261,22 +285,22 @@ Widget _appointmentRow(Map<String, String> a) {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(a['name']!,
+              Text((a['name'] ?? '').toString(),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       fontWeight: FontWeight.w600, color: kBlue)),
-              Text('Patient ID: ${a['id']}',
+              Text('Patient ID: ${a['id'] ?? ''}',
                   style: const TextStyle(fontSize: 10, color: Colors.grey)),
             ],
           ),
         ),
-        Text(a['time']!,
+        Text((a['time'] ?? '').toString(),
             style: const TextStyle(
                 fontSize: 12, fontWeight: FontWeight.bold, color: kBlue)),
         const SizedBox(width: 6),
         Expanded(
           flex: 2,
-          child: Text(a['type']!,
+          child: Text((a['type'] ?? '').toString(),
               style: const TextStyle(fontSize: 10, color: kBlue)),
         ),
         Container(
@@ -284,7 +308,7 @@ Widget _appointmentRow(Map<String, String> a) {
           decoration: BoxDecoration(
               color: statusColor.withOpacity(0.12),
               borderRadius: BorderRadius.circular(20)),
-          child: Text(a['status']!,
+          child: Text(status,
               style: TextStyle(fontSize: 11, color: statusColor)),
         ),
         const Icon(Icons.chevron_right, size: 18, color: kTeal),
@@ -304,10 +328,10 @@ Widget _appointmentRow(Map<String, String> a) {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: const [
+            children: [
               Icon(Icons.bolt, color: kTeal),
               SizedBox(width: 6),
-              Text('Quick Actions',
+              Text('quick_actions'.tr(),
                   style: TextStyle(
                       fontSize: 17, fontWeight: FontWeight.bold, color: kBlue)),
             ],
@@ -315,10 +339,18 @@ Widget _appointmentRow(Map<String, String> a) {
           const SizedBox(height: 10),
           Row(
             children: [
-              _action(Icons.description, 'Posts\nView posts', Colors.lightBlue),
-              _action(Icons.event_available, 'Add Appointment', Colors.teal),
-              _action(Icons.chat_bubble_outline, 'Chat with\nPatient', Colors.deepPurple),
-              _action(Icons.auto_awesome, 'AI Assistant', Colors.green),
+              _action(Icons.description, 'dash_posts'.tr(), Colors.lightBlue,(){
+                Navigator.pushNamed(context, '/Posts');
+              }),
+              _action(Icons.local_hospital,'dash_emergency'.tr() , Colors.red,(){
+                Navigator.pushNamed(context, '/Emergency');
+              }),
+              _action(Icons.chat_bubble_outline,'dash_chat'.tr() , Colors.deepPurple,(){
+                Navigator.pushNamed(context, '/messages');
+              }),
+              _action(Icons.auto_awesome,'dash_ai'.tr() , Colors.green,(){
+                Navigator.pushNamed(context, '/AI');
+              }),
             ],
           ),
         ],
@@ -326,23 +358,26 @@ Widget _appointmentRow(Map<String, String> a) {
     );
   }
 
-  Widget _action(IconData icon, String title, Color color) {
+  Widget _action(IconData icon, String title, Color color,VoidCallback onTap) {
     return Expanded(
-      child: Container(
-        height: 90,
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        decoration: BoxDecoration(
-            color: color.withOpacity(0.12),
-            borderRadius: BorderRadius.circular(14)),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 6),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 10, color: color)),
-          ],
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 90,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: BoxDecoration(
+              color: color.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(14)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(height: 6),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 10, color: color)),
+            ],
+          ),
         ),
       ),
     );
