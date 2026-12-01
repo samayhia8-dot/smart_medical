@@ -1,10 +1,70 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-class DoctorProfileScreen extends StatelessWidget {
+class DoctorProfileScreen extends StatefulWidget {
   const DoctorProfileScreen({super.key});
 
+
+  @override
+  State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
+}
+
+class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
+  String fullName = '';
+  String email = '';
+  String specialization = '';
+  String clinicAddress = '';
+
+  bool isLoading = true;
+  Future<void> loadDoctorData() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      setState(() {
+        isLoading = false;
+      });
+      return;
+    }
+
+    final doctorDoc = await FirebaseFirestore.instance
+        .collection('doctors')
+        .doc(user.uid)
+        .get();
+
+    if (!mounted) return;
+
+    if (doctorDoc.exists) {
+      final data = doctorDoc.data()!;
+
+      setState(() {
+        fullName = data['fullName'] ?? '';
+        email = data['email'] ?? '';
+        specialization = data['specialization'] ?? '';
+        clinicAddress = data['clinicAddress'] ?? '';
+        isLoading = false;
+      });
+    } else {
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+  @override
+  void initState() {
+    super.initState();
+    loadDoctorData();
+  }
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -56,8 +116,8 @@ class DoctorProfileScreen extends StatelessWidget {
                           color: Color(0xFF00A9B5),
                         ),
                       ),
-                      const Text(
-                        'Dr . Amr Atef ',
+                       Text(
+                        fullName.isEmpty ? 'Doctor' : fullName,
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
@@ -66,7 +126,7 @@ class DoctorProfileScreen extends StatelessWidget {
                       ),
                       SizedBox(height: 6),
                       Text(
-                        'General Practitioner',
+                        specialization.isEmpty ? 'Specialist' : specialization,
                         style: TextStyle(
                           fontSize: 16,
                           color: Color(0xFF073B7A),
@@ -337,8 +397,8 @@ class DoctorProfileScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const Text(
-                          'General Practitioner',
+                         Text(
+                          specialization.isEmpty ? 'Not specified' : specialization,
                           style: TextStyle(
                             fontSize: 12,
                             color: Color(0xFF073B7A),
@@ -397,8 +457,8 @@ class DoctorProfileScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const Text(
-                          'Cairo, Egypt',
+                         Text(
+                          clinicAddress.isEmpty ? 'Not specified' : clinicAddress,
                           style: TextStyle(
                             fontSize: 12,
                             color: Color(0xFF073B7A),
@@ -518,9 +578,9 @@ class DoctorProfileScreen extends StatelessWidget {
                             ),
                           ),
                           SizedBox(width: 52,),
-                          const Flexible(
+                           Flexible(
                             child: Text(
-                              'amea04651@gmail.com',
+                              email.isEmpty ? 'Not specified' : email,
                               textAlign: TextAlign.end,
                               style: TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
                             ),
