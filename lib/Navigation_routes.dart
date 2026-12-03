@@ -32,5 +32,6 @@ final Map<String, WidgetBuilder> navigationRoutes = {
   '/Emergency': (context) =>  EmergencyScreen(),
   '/setting': (context) =>  SettingsScreen(),
   '/doctorprofile': (context) =>  DoctorProfileScreen(),
+  '/DoctorDashboard': (context) =>  MainScreen(),
 
 };
