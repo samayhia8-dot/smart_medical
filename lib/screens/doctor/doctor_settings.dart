@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:smart_medication_system/screens/doctor/doctor_translator.dart';
-
 
 const kTeal = Color(0xFF009C9C);
 const kBlue = Color(0xFF0A5BA5);
@@ -21,12 +22,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (uid == null) {
+      return Scaffold(
+        backgroundColor: kBg,
+        body: const Center(child: Text('Please login to view settings')),
+      );
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
+      builder: (context, snapshot) {
+        var doctorData = snapshot.data?.data() ?? {};
+        var isDoctor = snapshot.hasData && snapshot.data!.exists;
+
+        // If not doctor, fallback to patients collection
+        if (!isDoctor) {
+          return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance.collection('patients').doc(uid).snapshots(),
+            builder: (context, patientSnapshot) {
+              final pData = patientSnapshot.data?.data() ?? {};
+              return _buildSettingsContent(pData, isDoctor: false);
+            },
+          );
+        }
+
+        return _buildSettingsContent(doctorData, isDoctor: true);
+      },
+    );
+  }
+
+  Widget _buildSettingsContent(Map<String, dynamic> data, {required bool isDoctor}) {
+    final rawName = (data['fullName'] ?? 'User').toString();
+    final name = isDoctor ? 'Dr. $rawName' : rawName;
+    final specialty = isDoctor ? (data['specialization'] ?? 'Specialist').toString() : 'Patient Account';
+    final email = (data['email'] ?? FirebaseAuth.instance.currentUser?.email ?? '').toString();
+    final phone = (data['phoneNumber'] ?? data['phone'] ?? '').toString();
+    final imageUrl = (data['profileImageUrl'] ?? data['imageUrl'] ?? '').toString();
+
+    final ImageProvider avatarPhoto = imageUrl.isNotEmpty
+        ? NetworkImage(imageUrl)
+        : AssetImage(isDoctor ? 'assets/images/male_doctor.png' : 'assets/images/Patient.png');
+
     return Scaffold(
       backgroundColor: kBg,
       body: SafeArea(
         child: Column(
           children: [
-            _header(),
+            _header(avatarPhoto),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(
@@ -34,7 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   vertical: 10,
                 ),
                 children: [
-                  _profileCard(),
+                  _profileCard(name, specialty, email, phone, avatarPhoto),
                   const SizedBox(height: 14),
                   _securityCard(),
                   const SizedBox(height: 14),
@@ -53,7 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _header() {
+  Widget _header(ImageProvider avatarPhoto) {
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Row(
@@ -86,16 +130,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const Icon(Icons.notifications_none, size: 28, color: kBlue),
           const SizedBox(width: 10),
-          const CircleAvatar(
+          CircleAvatar(
             radius: 20,
-            backgroundImage: AssetImage('assets/images/male_doctor.png'),
+            backgroundImage: avatarPhoto,
           ),
         ],
       ),
     );
   }
 
-  Widget _profileCard() {
+  Widget _profileCard(String name, String specialty, String email, String phone, ImageProvider photo) {
     return _sectionCard(
       icon: Icons.person_outline,
       title: "profile_info_title".tr(),
@@ -106,11 +150,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Stack(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 40,
-                    backgroundImage: AssetImage(
-                      'assets/images/male_doctor.png',
-                    ),
+                    backgroundImage: photo,
                     backgroundColor: Colors.transparent,
                   ),
                   Positioned(
@@ -132,27 +174,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
-                      'Dr. Ahmed El-Sayed',
-                      style: TextStyle(
+                  children: [
+                    name.trApi(
+                      style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         color: kBlue,
                         fontSize: 16,
                       ),
                     ),
-                    Text(
-                      'General Practitioner',
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                    specialty.trApi(
+                      style: const TextStyle(color: Colors.grey, fontSize: 12),
                     ),
-                    Text(
-                      'ahmed.elsayed@smartmed.com',
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
-                    ),
-                    Text(
-                      '+20 123 456 789',
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
-                    ),
+                    if (email.isNotEmpty)
+                      Text(
+                        email,
+                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
+                    if (phone.isNotEmpty)
+                      Text(
+                        phone,
+                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
                   ],
                 ),
               ),
@@ -163,7 +205,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: double.infinity,
             height: 36,
             child: ElevatedButton.icon(
-              onPressed: () {},
+              onPressed: () {
+                Navigator.pushNamed(context, '/doctorprofile');
+              },
               icon: const Icon(Icons.edit, size: 16, color: Colors.white),
               label: Text(
                 "edit_profile".tr(),
@@ -338,26 +382,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _logoutBtn() {
     return InkWell(
-      onTap: () {
+      onTap: () async {
+        await FirebaseAuth.instance.signOut();
+        if (!mounted) return;
         Navigator.pushNamedAndRemoveUntil(
           context,
-          '/doctorLogin',
-              (route) => false,
+          '/roleSelection',
+          (route) => false,
         );
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         child: Row(
           children: [
-             Icon(Icons.logout, color: kTeal),
-             SizedBox(width: 14),
-            Text("logout".tr(), style:  TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kBlue)),
+            const Icon(Icons.logout, color: kTeal),
+            const SizedBox(width: 14),
+            Text("logout".tr(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kBlue)),
           ],
         ),
       ),
     );
   }
-
 
   Widget _saveButton() {
     return Padding(

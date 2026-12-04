@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'doctor_translator.dart';
 
 class DoctorProfileScreen extends StatefulWidget {
   const DoctorProfileScreen({super.key});
-
 
   @override
   State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
@@ -15,15 +15,20 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   String email = '';
   String specialization = '';
   String clinicAddress = '';
+  String phoneNumber = '';
+  String imageUrl = '';
 
   bool isLoading = true;
+
   Future<void> loadDoctorData() async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      setState(() {
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
       return;
     }
 
@@ -38,10 +43,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       final data = doctorDoc.data()!;
 
       setState(() {
-        fullName = data['fullName'] ?? '';
-        email = data['email'] ?? '';
-        specialization = data['specialization'] ?? '';
-        clinicAddress = data['clinicAddress'] ?? '';
+        fullName = (data['fullName'] ?? '').toString();
+        email = (data['email'] ?? '').toString();
+        specialization = (data['specialization'] ?? '').toString();
+        clinicAddress = (data['clinicAddress'] ?? '').toString();
+        phoneNumber = (data['phoneNumber'] ?? data['phone'] ?? '').toString();
+        imageUrl = (data['profileImageUrl'] ?? data['imageUrl'] ?? '').toString();
         isLoading = false;
       });
     } else {
@@ -50,11 +57,13 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       });
     }
   }
+
   @override
   void initState() {
     super.initState();
     loadDoctorData();
   }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -65,6 +74,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       );
     }
 
+    final ImageProvider avatar = imageUrl.isNotEmpty
+        ? NetworkImage(imageUrl)
+        : const AssetImage('assets/images/male_doctor.png');
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -73,7 +86,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
               Center(
                 child: Container(
                   width: double.infinity,
-                  height: 270,
+                  padding: const EdgeInsets.only(bottom: 20),
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       colors: [Color(0xFF00A9B5), Color(0xFFB9F3F3)],
@@ -81,53 +94,49 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                       end: Alignment.bottomCenter,
                     ),
                   ),
-
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.start,
                     children: [
                       const SizedBox(height: 15),
-
                       Row(
                         children: [
                           const SizedBox(width: 20),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Profile',
+                              'doctor_profile_title'.tr(),
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
-
                           const SizedBox(width: 40),
                         ],
                       ),
-
                       const SizedBox(height: 15),
-                      const CircleAvatar(
+                      CircleAvatar(
                         radius: 50,
                         backgroundColor: Colors.white,
-                        child: Icon(
-                          Icons.person,
-                          size: 60,
-                          color: Color(0xFF00A9B5),
+                        child: CircleAvatar(
+                          radius: 46,
+                          backgroundImage: avatar,
                         ),
                       ),
-                       Text(
-                        fullName.isEmpty ? 'Doctor' : fullName,
-                        style: TextStyle(
+                      const SizedBox(height: 10),
+                      Text(
+                        fullName.isEmpty ? 'profile'.tr() : 'Dr. $fullName',
+                        style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF073B7A),
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
-                        specialization.isEmpty ? 'Specialist' : specialization,
-                        style: TextStyle(
+                        specialization.isEmpty ? 'not_specified'.tr() : specialization,
+                        style: const TextStyle(
                           fontSize: 16,
                           color: Color(0xFF073B7A),
                         ),
@@ -150,12 +159,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                               color: Color(0xFFFFB800),
                               size: 18,
                             ),
-
                             const SizedBox(width: 6),
-
-                            const Text(
-                              '4.8 (532 reviews)',
-                              style: TextStyle(
+                            Text(
+                              '4.8 (${'verified_doctor'.tr()})',
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF073B7A),
@@ -191,18 +198,18 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                       child: Column(
                         children: [
                           const Icon(Icons.people, color: Colors.teal),
-                          const Text(
-                            '2.5K+',
-                            style: TextStyle(
-                              fontSize: 16,
+                          Text(
+                            'active_status'.tr(),
+                            style: const TextStyle(
+                              fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF073B7A),
                             ),
                           ),
-                          const Text(
-                            'Total Patients',
+                          Text(
+                            'status_title'.tr(),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 10,
                               color: Color(0xFF073B7A),
                             ),
@@ -210,24 +217,22 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         ],
                       ),
                     ),
-
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         children: [
-                          Icon(Icons.calendar_month, color: Colors.teal),
+                          const Icon(Icons.calendar_month, color: Colors.teal),
                           Text(
-                            '1.2K+',
-                            style: TextStyle(
-                              fontSize: 16,
+                            'daily_schedule'.tr(),
+                            style: const TextStyle(
+                              fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF073B7A),
                             ),
                           ),
-
                           Text(
-                            'Appointments',
+                            'schedule_title'.tr(),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 10,
                               color: Color(0xFF073B7A),
                             ),
@@ -235,23 +240,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         ],
                       ),
                     ),
-
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         children: [
-                          Icon(Icons.star, color: Colors.teal),
-                          Text('4.8'),
-                          Text('Rating'),
-                        ],
-                      ),
-                    ),
-
-                    const Expanded(
-                      child: Column(
-                        children: [
-                          Icon(Icons.workspace_premium, color: Colors.teal),
-                          Text('10+'),
-                          Text('Years Exp.'),
+                          const Icon(Icons.star, color: Colors.teal),
+                          const Text('4.8'),
+                          Text('rating_title'.tr()),
                         ],
                       ),
                     ),
@@ -284,54 +278,28 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         size: 22,
                       ),
                     ),
-
                     const SizedBox(width: 10),
-
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'About Doctor',
-                            style: TextStyle(
+                          Text(
+                            'about_doctor'.tr(),
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF073B7A),
                             ),
                           ),
-
                           const SizedBox(height: 8),
-
-                          const Text(
-                            'Dr. Amr Atef is a General Practitioner '
-                                'with over 10 years of experience in '
-                                'providing comprehensive healthcare.',
-                            style: TextStyle(
+                          Text(
+                            fullName.isNotEmpty
+                                ? 'Dr. $fullName - $specialization. ${'about_doctor_sub'.tr()}'
+                                : 'about_doctor_sub'.tr(),
+                            style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF073B7A),
                               height: 1.5,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-
-                          Center(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text(
-                                  'Read More',
-                                  style: TextStyle(
-                                    color: Color(0xFF00A9B5),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                const Icon(
-                                  Icons.keyboard_arrow_down,
-                                  color: Color(0xFF00A9B5),
-                                ),
-                              ],
                             ),
                           ),
                         ],
@@ -357,7 +325,6 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title
                     Row(
                       children: [
                         const Icon(
@@ -366,9 +333,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           size: 20,
                         ),
                         const SizedBox(width: 12),
-                        const Text(
-                          'Professional Information',
-                          style: TextStyle(
+                        Text(
+                          'professional_info'.tr(),
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF073B7A),
@@ -376,10 +343,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Specialty
                     Row(
                       children: [
                         const Icon(
@@ -388,58 +352,25 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           size: 18,
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Specialty',
-                            style: TextStyle(
+                            'specialty'.tr(),
+                            style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF073B7A),
                             ),
                           ),
                         ),
-                         Text(
-                          specialization.isEmpty ? 'Not specified' : specialization,
-                          style: TextStyle(
+                        Text(
+                          specialization.isEmpty ? 'not_specified'.tr() : specialization,
+                          style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFF073B7A),
                           ),
                         ),
                       ],
                     ),
-
                     const Divider(height: 16, color: Color(0xFFE8F0F3)),
-
-                    // Experience
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.workspace_premium,
-                          color: Color(0xFF00A9B5),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'Experience',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF073B7A),
-                            ),
-                          ),
-                        ),
-                        const Text(
-                          '10+ Years',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF073B7A),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const Divider(height: 16, color: Color(0xFFE8F0F3)),
-
-                    // Clinic Location
                     Row(
                       children: [
                         const Icon(
@@ -448,49 +379,19 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                           size: 18,
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Clinic Location',
-                            style: TextStyle(
+                            'clinic_location'.tr(),
+                            style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF073B7A),
                             ),
                           ),
                         ),
-                         Text(
-                          clinicAddress.isEmpty ? 'Not specified' : clinicAddress,
-                          style: TextStyle(
+                        Text(
+                          clinicAddress.isEmpty ? 'not_specified'.tr() : clinicAddress,
+                          style: const TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF073B7A),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const Divider(height: 16, color: Color(0xFFE8F0F3)),
-
-                    // Working Hours
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.access_time,
-                          color: Color(0xFF00A9B5),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'Working Hours',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF073B7A),
-                            ),
-                          ),
-                        ),
-                        const Text(
-                          'Sat - Thu, 9:00 AM - 5:00 PM',
-                          style: TextStyle(
-                            fontSize: 10,
                             color: Color(0xFF073B7A),
                           ),
                         ),
@@ -500,8 +401,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                 ),
               ),
               Container(
-                margin: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                padding: EdgeInsets.all(16),
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
@@ -509,87 +410,77 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                     BoxShadow(
                       color: Colors.grey.withValues(alpha: 0.10),
                       blurRadius: 8,
-                      offset: Offset(0, 3),
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Title
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.contact_phone,
-                            color: Color(0xFF00A9B5),
-                            size: 20,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.contact_phone,
+                          color: Color(0xFF00A9B5),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          'contact_info'.tr(),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF073B7A),
                           ),
-                          const SizedBox(width: 12),
-                          const Text(
-                            'Contact Information',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF073B7A),
-                            ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.phone,
+                          color: Color(0xFF00A9B5),
+                          size: 18,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'phone_number'.tr(),
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
                           ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // Phone
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.phone,
-                            color: Color(0xFF00A9B5),
-                            size: 18,
+                        ),
+                        Text(
+                          phoneNumber.isEmpty ? 'not_specified'.tr() : phoneNumber,
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 16, color: Color(0xFFE8F0F3)),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.email,
+                          color: Color(0xFF00A9B5),
+                          size: 18,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'email_address'.tr(),
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
                           ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'Phone Number',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
-                            ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            email.isEmpty ? 'not_specified'.tr() : email,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
                           ),
-                          const Text(
-                            '+201110224934',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
-                          ),
-                        ],
-                      ),
-
-                      const Divider(height: 16, color: Color(0xFFE8F0F3)),
-
-                      // Email
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.email,
-                            color: Color(0xFF00A9B5),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'Email Address',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
-                            ),
-                          ),
-                          SizedBox(width: 52,),
-                           Flexible(
-                            child: Text(
-                              email.isEmpty ? 'Not specified' : email,
-                              textAlign: TextAlign.end,
-                              style: TextStyle(fontSize: 12, color: Color(0xFF073B7A)),
-                            ),
-                          ),
-                        ],
-                      ),
-
-
-                    ]
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],

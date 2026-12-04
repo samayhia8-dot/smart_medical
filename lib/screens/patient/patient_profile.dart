@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'patient_translator.dart';
 
 class PatientProfileScreen extends StatefulWidget {
   const PatientProfileScreen({super.key});
@@ -13,86 +13,162 @@ class PatientProfileScreen extends StatefulWidget {
 
 class _PatientProfileScreenState extends State<PatientProfileScreen> {
   bool _isLoading = true;
+
   String _fullName = '';
   String _email = '';
   String _phoneNumber = '';
+  String _patientId = '';
+  String _profileImageUrl = '';
+  String _dateOfBirth = '';
+  String _gender = '';
+  String _bloodType = '';
+  String _height = '';
+  String _weight = '';
+  String _chronicConditions = '';
+  String _doctorId = '';
+  String _doctorName = '';
+  String _lastCheckup = '';
+  String _address = '';
+  String _status = '';
+
   List<Map<String, dynamic>> _allergies = [];
   List<Map<String, dynamic>> _medications = [];
+
+  String _value(dynamic value) {
+    if (value == null || value.toString().trim().isEmpty) {
+      return 'not_added_yet'.tr();
+    }
+    return value.toString();
+  }
+
   Future<void> _loadPatientData() async {
     try {
       final user = FirebaseAuth.instance.currentUser;
 
       if (user == null) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
         return;
       }
 
-      final document = await FirebaseFirestore.instance
+      final patientRef = FirebaseFirestore.instance
           .collection('patients')
-          .doc(user.uid)
+          .doc(user.uid);
+
+      final document = await patientRef.get();
+
+      if (!document.exists) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+        return;
+      }
+
+      final data = document.data() ?? {};
+
+      if (!mounted) return;
+
+      final tagId = user.uid.length > 5
+          ? user.uid.substring(0, 5).toUpperCase()
+          : user.uid.toUpperCase();
+
+      setState(() {
+        _fullName = _value(data['fullName']);
+        _email = _value(data['email']);
+        _phoneNumber = _value(data['phoneNumber']);
+        _patientId = '#P-$tagId';
+        _profileImageUrl = (data['profileImageUrl'] ?? data['imageUrl'] ?? '').toString();
+
+        _dateOfBirth = _value(data['dateOfBirth'] ?? data['dob']);
+        _gender = _value(data['gender']);
+        _bloodType = _value(data['bloodType']);
+        _height = data['height'] != null ? '${data['height']} cm' : 'not_added_yet'.tr();
+        _weight = data['weight'] != null ? '${data['weight']} kg' : 'not_added_yet'.tr();
+
+        _chronicConditions = _value(data['chronicConditions']);
+        _doctorId = _value(data['doctorId']);
+        _lastCheckup = _value(data['lastCheckup']);
+        _address = _value(data['address']);
+        _status = (data['status'] ?? 'active'.tr()).toString();
+      });
+
+      // Load doctor's name if doctorId is a Firestore document ID.
+      final doctorId = data['doctorId']?.toString().trim() ?? '';
+
+      if (doctorId.isNotEmpty) {
+        final doctorDocument = await FirebaseFirestore.instance
+            .collection('doctors')
+            .doc(doctorId)
+            .get();
+
+        if (doctorDocument.exists && mounted) {
+          final doctorData = doctorDocument.data() ?? {};
+          setState(() {
+            _doctorName = _value(doctorData['fullName']);
+          });
+        }
+      }
+
+      // Load allergies.
+      final allergiesSnapshot = await patientRef
+          .collection('allergies')
           .get();
 
-      if (document.exists) {
-        final data = document.data()!;
+      if (!mounted) return;
 
-        if (!mounted) return;
+      setState(() {
+        _allergies = allergiesSnapshot.docs
+            .map((doc) => doc.data())
+            .toList();
+      });
 
-        setState(() {
-          _fullName = data['fullName'] ?? '';
-          _email = data['email'] ?? '';
-          _phoneNumber = data['phoneNumber'] ?? '';
-        });
-        final allergiesSnapshot = await FirebaseFirestore.instance
-            .collection('patients')
-            .doc(user.uid)
-            .collection('allergies')
-            .get();
+      // Load medications.
+      final medicationsSnapshot = await patientRef
+          .collection('medications')
+          .get();
 
-        if (!mounted) return;
+      if (!mounted) return;
 
-        setState(() {
-          _allergies = allergiesSnapshot.docs
-              .map((doc) => doc.data())
-              .toList();
-        });
-        final medicationsSnapshot = await FirebaseFirestore.instance
-            .collection('patients')
-            .doc(user.uid)
-            .collection('medications')
-            .get();
-
-        if (!mounted) return;
-
-        setState(() {
-          _medications = medicationsSnapshot.docs
-              .map((doc) => doc.data())
-              .toList();
-        });
-      } else {
-        debugPrint('Patient document not found in Firestore');
-      }
+      setState(() {
+        _medications = medicationsSnapshot.docs
+            .map((doc) => doc.data())
+            .toList();
+      });
     } catch (e) {
       debugPrint('Error loading patient data: $e');
     } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     }
   }
+
   @override
   void initState() {
     super.initState();
     _loadPatientData();
   }
+
   @override
   Widget build(BuildContext context) {
+    final ImageProvider avatar = _profileImageUrl.isNotEmpty
+        ? NetworkImage(_profileImageUrl)
+        : const AssetImage('assets/images/Patient.png');
+
     return Scaffold(
       backgroundColor: const Color(0xFFF3F5F6),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: _isLoading
+            ? const Center(
+          child: CircularProgressIndicator(
+            color: Color(0xFF078F95),
+          ),
+        )
+            : SingleChildScrollView(
           child: Column(
             children: [
+              // Profile Header
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -115,13 +191,12 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                     const SizedBox(height: 15),
                     Row(
                       children: [
-                        const CircleAvatar(
+                        CircleAvatar(
                           radius: 38,
                           backgroundColor: Colors.white,
-                          child: Icon(
-                            Icons.person,
-                            size: 45,
-                            color: Color(0xFF078F95),
+                          child: CircleAvatar(
+                            radius: 35,
+                            backgroundImage: avatar,
                           ),
                         ),
                         const SizedBox(width: 15),
@@ -130,27 +205,26 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Patient Profile',
-                                style: TextStyle(
+                                'profile'.tr(),
+                                style: const TextStyle(
                                   color: Colors.white70,
                                   fontSize: 14,
                                 ),
                               ),
-                              SizedBox(height: 6),
-                              Text(
-                                _isLoading ? 'Loading...' : (_fullName.isEmpty ? 'Patient Name' : _fullName) ,
-                                style: TextStyle(
+                              const SizedBox(height: 6),
+                              _fullName.trApi(
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 21,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              SizedBox(height: 5),
+                              const SizedBox(height: 5),
                               Text(
-                                'Patient ID: PT-2025-001',
-                                style: TextStyle(
+                                '${'patient_id'.tr()}: $_patientId',
+                                style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 12,
+                                  fontSize: 11,
                                 ),
                               ),
                             ],
@@ -168,18 +242,17 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.check_circle,
                             color: Color(0xFF16A36A),
                             size: 17,
                           ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Active',
-                            style: TextStyle(
+                          const SizedBox(width: 6),
+                          _status.trApi(
+                            style: const TextStyle(
                               color: Color(0xFF16A36A),
                               fontWeight: FontWeight.bold,
                             ),
@@ -192,389 +265,247 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
               ),
 
               // Personal Information
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4FBFB),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF078F95).withOpacity(0.06),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              _sectionCard(
+                title: 'personal_info'.tr(),
+                children: [
+                  Row(
                     children: [
-                      const Text(
-                        'Personal Information',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF078F95),
+                      Expanded(
+                        child: _infoItemWidget(
+                          Icons.calendar_month,
+                          'date_of_birth'.tr(),
+                          _dateOfBirth,
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _infoItem(
-                              Icons.calendar_month,
-                              'Date of Birth',
-                              '15 Mar 1998',
-                            ),
-                          ),
-                          Expanded(
-                            child: _infoItem(
-                              Icons.person_outline,
-                              'Gender',
-                              'Male',
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _infoItem(
-                              Icons.water_drop_outlined,
-                              'Blood Type',
-                              'O+',
-                            ),
-                          ),
-                          Expanded(
-                            child: _infoItem(
-                              Icons.height,
-                              'Height',
-                              '175 cm',
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
-                      _infoItem(
-                        Icons.monitor_weight_outlined,
-                        'Weight',
-                        '75 kg',
+                      Expanded(
+                        child: _infoItemWidget(
+                          Icons.person_outline,
+                          'gender'.tr(),
+                          _gender,
+                        ),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _infoItemWidget(
+                          Icons.water_drop_outlined,
+                          'blood_type'.tr(),
+                          _bloodType,
+                        ),
+                      ),
+                      Expanded(
+                        child: _infoItemWidget(
+                          Icons.height,
+                          'height'.tr(),
+                          _height,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  _infoItemWidget(
+                    Icons.monitor_weight_outlined,
+                    'weight'.tr(),
+                    _weight,
+                  ),
+                ],
               ),
 
               // Medical Information
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4FBFB),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF078F95).withOpacity(0.06),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+              _sectionCard(
+                title: 'medical_info'.tr(),
+                children: [
+                  _infoItemWidget(
+                    Icons.medical_information_outlined,
+                    'chronic_conditions'.tr(),
+                    _chronicConditions,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Medical Information',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF078F95),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      _infoItem(
-                        Icons.medical_information_outlined,
-                        'Chronic Conditions',
-                        'Diabetes',
-                      ),
-                      const SizedBox(height: 20),
-                      _pillInfoItem(
-                        'Current Medications',
-                        'Metformin 500 mg',
-                      ),
-                      const SizedBox(height: 20),
-                      _infoItem(
-                        Icons.person_outline,
-                        'Primary Doctor',
-                        'Dr. Amr Atef',
-                      ),
-                      const SizedBox(height: 20),
-                      _infoItem(
-                        Icons.calendar_month,
-                        'Last Checkup',
-                        '10 Nov 2026',
-                      ),
-                    ],
+                  const SizedBox(height: 20),
+                  _infoItemWidget(
+                    Icons.person_outline,
+                    'primary_doctor'.tr(),
+                    _doctorName == 'not_added_yet'.tr()
+                        ? (_doctorId.isEmpty ? 'not_added_yet'.tr() : _doctorId)
+                        : _doctorName,
                   ),
-                ),
+                  const SizedBox(height: 20),
+                  _infoItemWidget(
+                    Icons.calendar_month,
+                    'last_checkup'.tr(),
+                    _lastCheckup,
+                  ),
+                ],
               ),
 
               // Contact Information
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4FBFB),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF078F95).withOpacity(0.06),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+              _sectionCard(
+                title: 'contact_info'.tr(),
+                children: [
+                  _infoItemWidget(
+                    Icons.email_outlined,
+                    'email_address'.tr(),
+                    _email,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Contact Information',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF078F95),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      _infoItem(
-                          Icons.email_outlined,
-                          'Email Address',
-                          _email
-                      ),
-                      const SizedBox(height: 20),
-                      _infoItem(
-                          Icons.phone_outlined,
-                          'Phone Number',
-                          _phoneNumber                      ),
-                      const SizedBox(height: 20),
-                      _infoItem(
-                        Icons.location_on_outlined,
-                        'Address',
-                        'Cairo, Egypt',
-                      ),
-                    ],
+                  const SizedBox(height: 20),
+                  _infoItemWidget(
+                    Icons.phone_outlined,
+                    'phone_number'.tr(),
+                    _phoneNumber,
                   ),
-                ),
+                  const SizedBox(height: 20),
+                  _infoItemWidget(
+                    Icons.location_on_outlined,
+                    'address'.tr(),
+                    _address,
+                  ),
+                ],
               ),
 
               // Allergies
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4FBFB),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF078F95).withOpacity(0.06),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Allergies',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF078F95),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      if (_isLoading)
-                        const CircularProgressIndicator()
-                      else if (_allergies.isEmpty)
-                        const Text(
-                          'No allergies recorded',
-                          style: TextStyle(color: Color(0xFF81969E)),
-                        )
-                      else
-                        ..._allergies.map((allergy) {
-                          final name = allergy['name'] ?? 'Unknown';
-                          final riskLevel = allergy['riskLevel'] ?? 'Not specified';
+              _sectionCard(
+                title: 'allergies'.tr(),
+                children: [
+                  if (_allergies.isEmpty)
+                    _emptyMessage('no_allergies'.tr())
+                  else
+                    ..._allergies.map((allergy) {
+                      final name = _value(allergy['name']);
+                      final riskLevel = _value(allergy['riskLevel']);
 
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.warning_amber_rounded,
-                                  color: Color(0xFFE59A32),
-                                  size: 24,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    name.toString(),
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF183F59),
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFF0E5),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    '$riskLevel Risk',
-                                    style: const TextStyle(
-                                      color: Color(0xFFD97736),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              color: Color(0xFFE59A32),
+                              size: 24,
                             ),
-                          );
-                        }),
-                    ],
-                  ),
-                ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: name.trApi(
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF183F59),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF0E5),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '$riskLevel ${'risk'.tr()}',
+                                style: const TextStyle(
+                                  color: Color(0xFFD97736),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                ],
               ),
 
               // Current Medications
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4FBFB),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF078F95).withOpacity(0.06),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Current Medications',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF078F95),
+              _sectionCard(
+                title: 'current_medications'.tr(),
+                children: [
+                  if (_medications.isEmpty)
+                    _emptyMessage('no_medications_recorded'.tr())
+                  else
+                    ..._medications.map((medication) {
+                      final name = _value(medication['name']);
+                      final dosage = _value(medication['dosage']);
+                      final frequency = _value(medication['frequency']);
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        child: _pillInfoItemWidget(
+                          name,
+                          '$dosage - $frequency',
                         ),
-                      ),
-                      const SizedBox(height: 18),
-
-                      if (_isLoading)
-                        const Center(
-                          child: CircularProgressIndicator(),
-                        )
-                      else if (_medications.isEmpty)
-                        const Text(
-                          'No medications recorded',
-                          style: TextStyle(
-                            color: Color(0xFF81969E),
-                          ),
-                        )
-                      else
-                        ..._medications.map((medication) {
-                          final name = medication['name'] ?? 'Unknown';
-                          final dosage = medication['dosage'] ?? '';
-                          final frequency = medication['frequency'] ?? '';
-
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 18),
-                            child: _pillInfoItem(
-                              name.toString(),
-                              '$dosage - $frequency',
-                            ),
-                          );
-                        }),
-                    ],
-                  ),
-                ),
+                      );
+                    }),
+                ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
 
-      // Bottom Navigation Bar
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 3,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        selectedItemColor: const Color(0xFF078F95),
-        unselectedItemColor: const Color(0xFF9EADB3),
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: _pillIcon(const Color(0xFF9EADB3)),
-            activeIcon: _pillIcon(const Color(0xFF078F95)),
-            label: 'Medications',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.article_outlined),
-            activeIcon: Icon(Icons.article),
-            label: 'Medical Posts',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-        ],
+  // Section Card
+  Widget _sectionCard({
+    required String title,
+    required List<Widget> children,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 8,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF4FBFB),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF078F95).withOpacity(0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF078F95),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ...children,
+          ],
+        ),
       ),
     );
   }
 
-  // Regular information item
-  Widget _infoItem(IconData icon, String title, String value) {
+  Widget _emptyMessage(String message) {
+    return Text(
+      message,
+      style: const TextStyle(
+        color: Color(0xFF81969E),
+      ),
+    );
+  }
+
+  // Regular Information Item
+  Widget _infoItemWidget(
+      IconData icon,
+      String title,
+      String value,
+      ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -596,8 +527,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                 ),
               ),
               const SizedBox(height: 5),
-              Text(
-                value,
+              value.trApi(
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -611,8 +541,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     );
   }
 
-  // Medication item with a pill drawing
-  Widget _pillInfoItem(String title, String value) {
+  // Medication Item
+  Widget _pillInfoItemWidget(String title, String value) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -622,20 +552,18 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF81969E),
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                value,
+              title.trApi(
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF183F59),
+                ),
+              ),
+              const SizedBox(height: 5),
+              value.trApi(
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF81969E),
                 ),
               ),
             ],
@@ -645,7 +573,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     );
   }
 
-  // Custom pill shape
+  // Custom Pill Icon
   Widget _pillIcon(Color color) {
     return Transform.rotate(
       angle: -0.7,

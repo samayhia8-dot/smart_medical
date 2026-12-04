@@ -9,12 +9,15 @@ import 'package:smart_medication_system/screens/login/doctor_registration.dart';
 import 'package:smart_medication_system/screens/login/patient_login.dart';
 import 'package:smart_medication_system/screens/login/patient_registration_screen.dart';
 import 'package:smart_medication_system/screens/messages_screen.dart';
+import 'package:smart_medication_system/screens/patient/Patient_Post.dart';
+import 'package:smart_medication_system/screens/patient/patient_bottom_navigation.dart';
 import 'package:smart_medication_system/screens/welcome/role_selection_screen.dart';
 import 'package:smart_medication_system/screens/welcome/splash.dart';
 import 'screens/doctor/BottomNavigation.dart';
 import 'screens/doctor/doctor_dashboard.dart';
 import 'screens/patient/my_doctor.dart';
 import 'screens/patient/patient_dashboard.dart';
+
 
 final Map<String, WidgetBuilder> navigationRoutes = {
   '/': (context) =>  Splash(),
@@ -24,13 +27,15 @@ final Map<String, WidgetBuilder> navigationRoutes = {
   '/patientLogin': (context) => const PatientLoginScreen(),
   '/doctorLogin': (context) => const DoctorLoginScreen(),
   '/messages': (context) =>  MessagesScreen(),
-  '/patientHome': (context) => const PatientDashboard(),
+  '/patientHome': (context) =>  PatientMainScreen(),
   '/doctorHome': (context) => const MainScreen(),//DoctorDashboard(),
   '/myDoctor': (context) => const MyDoctorScreen(),
   '/Posts': (context) =>  DoctorPost(),
+  '/PatientPosts': (context) =>  posts(),
   '/AI': (context) =>  Chatai(),
   '/Emergency': (context) =>  EmergencyScreen(),
   '/setting': (context) =>  SettingsScreen(),
   '/doctorprofile': (context) =>  DoctorProfileScreen(),
+  '/DoctorDashboard': (context) =>  MainScreen(),
 
 };
