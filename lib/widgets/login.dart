@@ -80,9 +80,10 @@ class _LoginFormState extends State<LoginForm> {
       }
 
       final data = userDoc.data()!;
+      final expectedRole = widget.isPatient ? 'patient' : 'doctor';
+      final actualRole = data['role']?.toString();
 
-      if (data['uid'] != user.uid ||
-          data['role'] != (widget.isPatient ? 'patient' : 'doctor')) {
+      if (actualRole != null && actualRole != expectedRole) {
         await FirebaseAuth.instance.signOut();
 
         if (!mounted) return;
@@ -93,6 +94,13 @@ class _LoginFormState extends State<LoginForm> {
           ),
         );
         return;
+      }
+
+      if (data['uid'] == null || data['role'] == null) {
+        await userDoc.reference.set({
+          'uid': user.uid,
+          'role': expectedRole,
+        }, SetOptions(merge: true));
       }
 
       if (!mounted) return;
