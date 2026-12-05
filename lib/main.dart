@@ -1,9 +1,7 @@
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smart_medication_system/firebase_options.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import 'package:smart_medication_system/services/API/apiposts_Service.dart';
 import 'Cubit/post_cubit.dart';
@@ -17,9 +15,6 @@ Future<void> main() async {
 
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
-  );
-    await GoogleSignIn.instance.initialize(
-    serverClientId: '989141674080-kd9v8da3f9sm94q1bhalst9emneabd8q.apps.googleusercontent.com',
   );
 
   runApp(const MyApp());

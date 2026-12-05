@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:smart_medication_system/screens/doctor/doctor_settings.dart';
 import 'package:smart_medication_system/screens/patient/Patient_Post.dart';
 import 'package:smart_medication_system/screens/patient/patient_profile.dart';
-import 'package:smart_medication_system/screens/patient/patient_settings.dart';
+import 'package:smart_medication_system/screens/patient/patient_settings.dart' hide SettingsScreen;
 import 'package:smart_medication_system/screens/patient/patient_translator.dart';
 import 'patient_dashboard.dart';
 

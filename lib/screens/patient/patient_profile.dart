@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'patient_translator.dart';
 
 class PatientProfileScreen extends StatefulWidget {
@@ -30,6 +32,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
   String _lastCheckup = '';
   String _address = '';
   String _status = '';
+  String? _localBase64Image;
 
   List<Map<String, dynamic>> _allergies = [];
   List<Map<String, dynamic>> _medications = [];
@@ -39,6 +42,30 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
       return 'not_added_yet'.tr();
     }
     return value.toString();
+  }
+
+  Future<void> _loadLocalProfileImage() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final savedBase64 = prefs.getString('local_profile_image_$uid');
+    if (savedBase64 != null && savedBase64.isNotEmpty && mounted) {
+      setState(() {
+        _localBase64Image = savedBase64;
+      });
+    }
+  }
+
+  ImageProvider _parseAvatar(String imageUrl) {
+    if (_localBase64Image != null && _localBase64Image!.isNotEmpty) {
+      return MemoryImage(base64Decode(_localBase64Image!));
+    } else if (imageUrl.startsWith('data:image')) {
+      final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+      return MemoryImage(base64Decode(cleanBase64));
+    } else if (imageUrl.startsWith('http')) {
+      return NetworkImage(imageUrl);
+    }
+    return const AssetImage('assets/images/Patient.png');
   }
 
   Future<void> _loadPatientData() async {
@@ -147,14 +174,13 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _loadLocalProfileImage();
     _loadPatientData();
   }
 
   @override
   Widget build(BuildContext context) {
-    final ImageProvider avatar = _profileImageUrl.isNotEmpty
-        ? NetworkImage(_profileImageUrl)
-        : const AssetImage('assets/images/Patient.png');
+    final ImageProvider avatar = _parseAvatar(_profileImageUrl);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F5F6),
