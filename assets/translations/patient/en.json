@@ -72,5 +72,16 @@
   "medical_posts_sub": "Browse medical knowledge and articles.",
   "doctor_post_badge": "Doctor Post",
   "api_content_badge": "API Content",
-  "medical_info_badge": "Medical Information"
+  "medical_info_badge": "Medical Information",
+  "emergency_title": "Emergency",
+  "emergency_sub": "In case of any emergency, get help\nimmediately. You are not alone.",
+  "call_emergency": "Call Emergency",
+  "emergency_num_sub": "112 (Emergency Number)",
+  "share_location": "Share My Location",
+  "find_faster_sub": "Help us find you faster",
+  "safety_title": "Your safety matters",
+  "safety_desc": "In case of severe symptoms (chest pain, shortness of breath, loss of consciousness...), please call emergency services immediately.",
+  "enable_location_msg": "Please enable location services",
+  "location_denied_msg": "Location permission denied",
+  "my_location_text": "My Location"
 }

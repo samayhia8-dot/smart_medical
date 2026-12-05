@@ -137,11 +137,11 @@ class _PatientRegistrationScreenState
         ),
       );
 
-      // الانتقال إلى صفحة المريض
+      // الانتقال إلى الصفحة الرئيسية للمريض
       Navigator.pushNamedAndRemoveUntil(
         context,
-        '/patientProfile',
-            (route) => false,
+        '/patientHome',
+        (route) => false,
       );
 
     } on FirebaseAuthException catch (e) {

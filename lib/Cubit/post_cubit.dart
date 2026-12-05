@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:meta/meta.dart';
 
 import '../Firebase/firestore/posts_interactioons.dart';
 import '../Model/api_model.dart';
@@ -12,12 +12,18 @@ class PostCubit extends Cubit<PostState> {
   final PostsInteractions _interactions = PostsInteractions();
   String? _searchQuery;
 
-  PostCubit(this._apiService) : super(PostInitial());
+  PostCubit(this._apiService) : super(PostInitial()) {
+    loadPosts();
+  }
 
   /// أول تحميل - إظهار منشورات الأطباء فوراً ثم إكمال تحميل منشورات الـ API
   Future<void> loadPosts() async {
     _searchQuery = null;
-    emit(PostLoading());
+
+    // إرسال التحميل فقط إذا لم يكن هناك منشورات محملة مسبقاً
+    if (state is! PostSuccess || (state as PostSuccess).posts.isEmpty) {
+      emit(PostLoading());
+    }
 
     try {
       // 1. جلب منشورات الأطباء بسرعة وعرضها فوراً
@@ -54,10 +60,12 @@ class PostCubit extends Cubit<PostState> {
         }
       }
 
-      emit(PostSuccess(all));
+      emit(PostSuccess(all.isNotEmpty ? all : doctorPosts));
     } catch (e) {
       if (isClosed) return;
-      emit(PostError(_cleanMessage(e)));
+      if (state is! PostSuccess) {
+        emit(PostError(_cleanMessage(e)));
+      }
     }
   }
 

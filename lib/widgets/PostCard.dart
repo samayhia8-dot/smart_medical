@@ -12,18 +12,25 @@ import 'comment.dart';
 
 class PostCard extends StatelessWidget {
   final PostModel post;
+  final bool isDoctor;
 
-  const PostCard({super.key, required this.post});
+  const PostCard({super.key, required this.post, required this.isDoctor});
 
   static const _navy = Color(0xFF1B3A57);
   static const _grey = Color(0xFF6B8299);
   static const _teal = Color(0xFF1F8A8A);
 
   Widget _translateApi(String text, {TextStyle? style}) {
-    if (PatientTranslator.lang.value == 'ar') {
-      return PatientTranslateExtension(text).trApi(style: style);
+    if (isDoctor) {
+      if (DoctorTranslator.lang.value == 'ar') {
+        return DoctorTranslateExtension(text).trApi(style: style);
+      }
+    } else {
+      if (PatientTranslator.lang.value == 'ar') {
+        return PatientTranslateExtension(text).trApi(style: style);
+      }
     }
-    return DoctorTranslateExtension(text).trApi(style: style);
+    return Text(text, style: style);
   }
 
   @override
@@ -63,7 +70,8 @@ class PostCard extends StatelessWidget {
   }
 
   Widget _buildHeader() {
-    final isAr = DoctorTranslator.lang.value == 'ar' || PatientTranslator.lang.value == 'ar';
+    final langVal = isDoctor ? DoctorTranslator.lang.value : PatientTranslator.lang.value;
+    final isAr = langVal == 'ar';
     final doctorTitle = post.isDoctorPost
         ? (isAr ? 'د. ${post.sourceName}' : 'Dr. ${post.sourceName}')
         : post.sourceName;

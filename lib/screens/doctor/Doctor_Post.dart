@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../Cubit/post_cubit.dart';
 import '../../widgets/PostCard.dart';
 import '../../widgets/add_post.dart';
@@ -14,13 +18,70 @@ class DoctorPost extends StatefulWidget {
 
 class _DoctorPostState extends State<DoctorPost> {
   bool hasNotifications = true;
-  String? userProfileImageUrl;
+  String? localBase64Image;
   final _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    context.read<PostCubit>().loadPosts();
+    _loadLocalProfileImage();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final state = context.read<PostCubit>().state;
+        if (state is PostInitial) {
+          context.read<PostCubit>().loadPosts();
+        }
+      }
+    });
+  }
+
+  Future<void> _loadLocalProfileImage() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final savedBase64 = prefs.getString('local_profile_image_$uid');
+    if (savedBase64 != null && savedBase64.isNotEmpty && mounted) {
+      setState(() {
+        localBase64Image = savedBase64;
+      });
+    }
+  }
+
+  Widget _userAvatarWidget() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      return const CircleAvatar(
+        radius: 20,
+        backgroundColor: Colors.grey,
+        backgroundImage: AssetImage('assets/images/male_doctor.png'),
+      );
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? {};
+        final imageUrl = (data['imageUrl'] ?? data['profileImageUrl'] ?? '').toString();
+
+        ImageProvider photo;
+        if (localBase64Image != null && localBase64Image!.isNotEmpty) {
+          photo = MemoryImage(base64Decode(localBase64Image!));
+        } else if (imageUrl.startsWith('data:image')) {
+          final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+          photo = MemoryImage(base64Decode(cleanBase64));
+        } else if (imageUrl.startsWith('http')) {
+          photo = NetworkImage(imageUrl);
+        } else {
+          photo = const AssetImage('assets/images/male_doctor.png');
+        }
+
+        return CircleAvatar(
+          radius: 20,
+          backgroundColor: Colors.grey,
+          backgroundImage: photo,
+        );
+      },
+    );
   }
 
   @override
@@ -85,17 +146,7 @@ class _DoctorPostState extends State<DoctorPost> {
                   ],
                 ),
                 const SizedBox(width: 12),
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: Colors.grey,
-                  backgroundImage: userProfileImageUrl != null
-                      ? NetworkImage(userProfileImageUrl!)
-                      : null,
-                  child: userProfileImageUrl == null
-                      ? const Icon(Icons.person_rounded,
-                          color: Colors.white, size: 20)
-                      : null,
-                ),
+                _userAvatarWidget(),
                 const SizedBox(width: 12),
               ],
             ),
@@ -269,6 +320,7 @@ class _DoctorPostState extends State<DoctorPost> {
                                     return false;
                                   },
                                   child: ListView.builder(
+                                    physics: const AlwaysScrollableScrollPhysics(),
                                     itemCount:
                                         posts.length + (isLoadingMore ? 1 : 0),
                                     itemBuilder: (context, index) {
@@ -281,7 +333,7 @@ class _DoctorPostState extends State<DoctorPost> {
                                           )),
                                         );
                                       }
-                                      return PostCard(post: posts[index]);
+                                      return PostCard(post: posts[index], isDoctor: true);
                                     },
                                   ),
                                 ),
