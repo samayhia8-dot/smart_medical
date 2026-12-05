@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -19,6 +20,16 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   String imageUrl = '';
 
   bool isLoading = true;
+
+  ImageProvider _parseAvatar(String imageUrl) {
+    if (imageUrl.startsWith('data:image')) {
+      final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+      return MemoryImage(base64Decode(cleanBase64));
+    } else if (imageUrl.startsWith('http')) {
+      return NetworkImage(imageUrl);
+    }
+    return const AssetImage('assets/images/male_doctor.png');
+  }
 
   Future<void> loadDoctorData() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -74,9 +85,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       );
     }
 
-    final ImageProvider avatar = imageUrl.isNotEmpty
-        ? NetworkImage(imageUrl)
-        : const AssetImage('assets/images/male_doctor.png');
+    final ImageProvider avatar = _parseAvatar(imageUrl);
 
     return Scaffold(
       body: SafeArea(

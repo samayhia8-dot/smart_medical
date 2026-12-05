@@ -13,20 +13,17 @@ class PostsApiService {
   ));
 
   static const List<String> _topics = [
-    'disease treatment',
-    'chronic illness treatment',
-    'diabetes management treatment',
-    'heart disease prevention',
-    'medication guide',
-    'prescription medications',
-    'pharmaceutical drugs',
-    'vitamins and supplements',
-    'healthy food nutrition',
-    'healthy diet benefits',
-    'healthy food recipes',
-    'blood pressure treatment',
-    'immune system health',
-    'healthy eating wellness',
+    'health',
+    'medicine',
+    'nutrition',
+    'diabetes',
+    'wellness',
+    'diet',
+    'pharmacy',
+    'vitamins',
+    'disease',
+    'treatment',
+    'medical',
   ];
 
   List<PostModel> _removeDuplicates(List<PostModel> posts) {
@@ -53,7 +50,7 @@ class PostsApiService {
       params['lang'] = 'en';
       params['max'] = 10;
       if (Keys.gnews.isNotEmpty) {
-        params['apikey'] = Keys.gnews;
+        params['token'] = Keys.gnews;
       }
 
       final response = await _dio.get('/search', queryParameters: params);

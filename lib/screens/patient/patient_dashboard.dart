@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,6 +13,16 @@ const kBg = Color(0xFFF0FBFB);
 
 class PatientDashboard extends StatelessWidget {
   const PatientDashboard({super.key});
+
+  ImageProvider _parseAvatar(String imageUrl, {bool isDoctor = false}) {
+    if (imageUrl.startsWith('data:image')) {
+      final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+      return MemoryImage(base64Decode(cleanBase64));
+    } else if (imageUrl.startsWith('http')) {
+      return NetworkImage(imageUrl);
+    }
+    return AssetImage(isDoctor ? 'assets/images/female_doctor.png' : 'assets/images/Patient.png');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,9 +47,7 @@ class PatientDashboard extends StatelessWidget {
         final doctorId = (patientData['doctorId'] ?? '').toString();
         final patientIdTag = '#P-${uid.substring(0, uid.length > 5 ? 5 : uid.length).toUpperCase()}';
 
-        final ImageProvider patientPhoto = profileImageUrl.isNotEmpty
-            ? NetworkImage(profileImageUrl)
-            : const AssetImage('assets/images/Patient.png');
+        final ImageProvider patientPhoto = _parseAvatar(profileImageUrl, isDoctor: false);
 
         return Scaffold(
           backgroundColor: kBg,
@@ -417,9 +426,7 @@ class PatientDashboard extends StatelessWidget {
         final specialty = (doctorData['specialization'] ?? doctorData['specialty'] ?? 'General').toString();
         final doctorImageUrl = (doctorData['profileImageUrl'] ?? doctorData['imageUrl'] ?? '').toString();
 
-        final ImageProvider doctorPhoto = doctorImageUrl.isNotEmpty
-            ? NetworkImage(doctorImageUrl)
-            : const AssetImage('assets/images/female_doctor.png');
+        final ImageProvider doctorPhoto = _parseAvatar(doctorImageUrl, isDoctor: true);
 
         return Container(
           padding: const EdgeInsets.all(14),

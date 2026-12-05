@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -16,8 +17,20 @@ class DoctorDashboard extends StatefulWidget {
 }
 
 class _DoctorDashboardState extends State<DoctorDashboard> {
+  ImageProvider _parseAvatar(String imageUrl) {
+    if (imageUrl.startsWith('data:image')) {
+      final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+      return MemoryImage(base64Decode(cleanBase64));
+    } else if (imageUrl.startsWith('http')) {
+      return NetworkImage(imageUrl);
+    }
+    return const AssetImage('assets/images/male_doctor.png');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+
     return Scaffold(
       backgroundColor: kBg,
       body: SafeArea(
@@ -29,7 +42,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               const SizedBox(height: 12),
               _welcomeCard(),
               const SizedBox(height: 12),
-              _statsRow(),
+              if (uid.isNotEmpty) _statsRow(uid),
               const SizedBox(height: 14),
               _appointmentsCard(),
               const SizedBox(height: 14),
@@ -43,38 +56,70 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }
 
   Widget _header() {
-    return Row(
-      children: [
-        Image.asset('assets/images/7c2f57a9-2c62-48d5-8175-fdd5e2cbd353(1).png', height: 55),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Healix',
-                  style: TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.bold, color: kTeal)),
-              Text('app_tagline'.tr(),
-                  style: const TextStyle(fontSize: 12, color: kTeal)),
-            ],
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (uid == null) {
+      return Row(
+        children: [
+          Image.asset('assets/images/7c2f57a9-2c62-48d5-8175-fdd5e2cbd353(1).png', height: 55),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Healix',
+                    style: TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.bold, color: kTeal)),
+                Text('app_tagline'.tr(),
+                    style: const TextStyle(fontSize: 12, color: kTeal)),
+              ],
+            ),
           ),
-        ),
-        Stack(
-          children: const [
-            Icon(Icons.notifications_none, size: 30, color: kBlue),
-            Positioned(
-              right: 4,
-              top: 2,
-              child: CircleAvatar(radius: 4.5, backgroundColor: Colors.redAccent),
+        ],
+      );
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? {};
+        final imageUrl = (data['imageUrl'] ?? data['profileImageUrl'] ?? '').toString();
+        final photo = _parseAvatar(imageUrl);
+
+        return Row(
+          children: [
+            Image.asset('assets/images/7c2f57a9-2c62-48d5-8175-fdd5e2cbd353(1).png', height: 55),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Healix',
+                      style: TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.bold, color: kTeal)),
+                  Text('app_tagline'.tr(),
+                      style: const TextStyle(fontSize: 12, color: kTeal)),
+                ],
+              ),
+            ),
+            Stack(
+              children: const [
+                Icon(Icons.notifications_none, size: 30, color: kBlue),
+                Positioned(
+                  right: 4,
+                  top: 2,
+                  child: CircleAvatar(radius: 4.5, backgroundColor: Colors.redAccent),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            CircleAvatar(
+              radius: 24,
+              backgroundImage: photo,
             ),
           ],
-        ),
-        const SizedBox(width: 12),
-        const CircleAvatar(
-          radius: 24,
-          backgroundImage: AssetImage('assets/images/male_doctor.png'),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -90,10 +135,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         final name = (data['fullName'] ?? '').toString();
         final specialty = (data['specialization'] ?? '').toString();
         final imageUrl = (data['imageUrl'] ?? data['profileImageUrl'] ?? '').toString();
-
-        final ImageProvider photo = imageUrl.isNotEmpty
-            ? NetworkImage(imageUrl)
-            : const AssetImage('assets/images/male_doctor.png');
+        final photo = _parseAvatar(imageUrl);
 
         return Container(
           padding: const EdgeInsets.all(14),
@@ -155,15 +197,67 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     );
   }
 
-  Widget _statsRow() {
-    return Row(
-      children: [
-        _statCard(Icons.people_outline, 'total_patients'.tr(), '48', 'new_this_week'.tr()),
-        const SizedBox(width: 8),
-        _statCard(Icons.event_available, "todays_appointments".tr(), '6', 'upcoming_sub'.tr()),
-        const SizedBox(width: 8),
-        _statCard(Icons.star, 'average_rating'.tr(), '4.8', 'reviews_sub'.tr()),
-      ],
+  Widget _statsRow(String uid) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
+      builder: (context, doctorSnap) {
+        final doctorData = doctorSnap.data?.data() ?? {};
+        final rating = (doctorData['rating'] ?? '4.8').toString();
+        final reviewsCount = (doctorData['reviewsCount'] ?? doctorData['reviews'] ?? '32').toString();
+
+        return StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('patients')
+              .where('doctorId', isEqualTo: uid)
+              .snapshots(),
+          builder: (context, patientSnap) {
+            final patientDocs = patientSnap.data?.docs ?? [];
+            final totalPatients = patientDocs.length;
+
+            return StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('appointments')
+                  .where('doctorId', isEqualTo: uid)
+                  .snapshots(),
+              builder: (context, apptSnap) {
+                final apptDocs = apptSnap.data?.docs ?? [];
+                final totalAppts = apptDocs.length;
+
+                int upcomingCount = 0;
+                for (var doc in apptDocs) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  final status = (data['status'] ?? '').toString();
+                  if (status != 'Completed' && status != 'Cancelled') {
+                    upcomingCount++;
+                  }
+                }
+
+                return Row(
+                  children: [
+                    _statCard(
+                        Icons.people_outline,
+                        'total_patients'.tr(),
+                        '$totalPatients',
+                        '$totalPatients registered'),
+                    const SizedBox(width: 8),
+                    _statCard(
+                        Icons.event_available,
+                        "todays_appointments".tr(),
+                        '$totalAppts',
+                        '$upcomingCount upcoming'),
+                    const SizedBox(width: 8),
+                    _statCard(
+                        Icons.star,
+                        'average_rating'.tr(),
+                        rating,
+                        '$reviewsCount reviews'),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 
@@ -189,8 +283,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             Text(number,
                 style: const TextStyle(
                     fontSize: 26, fontWeight: FontWeight.bold, color: kBlue)),
-            Text(sub,
-                textAlign: TextAlign.center,
+            sub.trApi(
                 style: const TextStyle(fontSize: 11, color: kTeal)),
           ],
         ),
@@ -360,7 +453,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 Navigator.pushNamed(context, '/Posts');
               }),
               _action(Icons.local_hospital,'dash_emergency'.tr() , Colors.red,(){
-                Navigator.pushNamed(context, '/Emergency');
+                Navigator.pushNamed(context, '/DoctorEmergency');
               }),
               _action(Icons.chat_bubble_outline,'dash_chat'.tr() , Colors.deepPurple,(){
                 Navigator.pushNamed(context, '/messages');
@@ -386,7 +479,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               color: color.withOpacity(0.12),
               borderRadius: BorderRadius.circular(14)),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: Color(0xFF0A5BA5) == color ? MainAxisAlignment.center : MainAxisAlignment.center,
             children: [
               Icon(icon, color: color),
               const SizedBox(height: 6),

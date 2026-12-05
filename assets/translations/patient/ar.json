@@ -72,5 +72,16 @@
   "medical_posts_sub": "تصفح المقالات والمعلومات الطبية.",
   "doctor_post_badge": "منشور طبيب",
   "api_content_badge": "محتوى عام",
-  "medical_info_badge": "معلومات طبية"
+  "medical_info_badge": "معلومات طبية",
+  "emergency_title": "الطوارئ",
+  "emergency_sub": "في حالة حدوث أي طوارئ، احصل على المساعدة\nفوراً. أنت لست وحدك.",
+  "call_emergency": "الاتصال بالطوارئ",
+  "emergency_num_sub": "112 (رقم الطوارئ)",
+  "share_location": "مشاركة موقعي الحالي",
+  "find_faster_sub": "ساعدنا في الوصول إليك بشكل أسرع",
+  "safety_title": "سلامتك تهمنا",
+  "safety_desc": "في حالة وجود أعراض شديدة (ألم في الصدر، ضيق في التنفس، فقدان الوعي...)، يرجى الاتصال بخدمات الطوارئ فوراً.",
+  "enable_location_msg": "الرجاء تفعيل خدمات الموقع",
+  "location_denied_msg": "تم رفض إذن الوصول للموقع",
+  "my_location_text": "موقعي الحالي"
 }

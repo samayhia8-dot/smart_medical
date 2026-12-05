@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:smart_medication_system/screens/doctor/doctor_translator.dart';
 
 const kTeal = Color(0xFF009C9C);
@@ -19,6 +22,151 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool patientMessages = true;
   bool medicationAlerts = true;
   bool isDarkMode = false;
+  bool isUploading = false;
+  String? localBase64Image;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocalProfileImage();
+  }
+
+  Future<void> _loadLocalProfileImage() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final savedBase64 = prefs.getString('local_profile_image_$uid');
+    if (savedBase64 != null && savedBase64.isNotEmpty && mounted) {
+      setState(() {
+        localBase64Image = savedBase64;
+      });
+    }
+  }
+
+  Future<void> _pickAndSaveLocalImage(String uid, bool isDoctor) async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 70,
+        maxWidth: 500,
+        maxHeight: 500,
+      );
+
+      if (pickedFile == null) return;
+
+      setState(() {
+        isUploading = true;
+      });
+
+      final bytes = await pickedFile.readAsBytes();
+      final base64String = base64Encode(bytes);
+      final dataUrl = 'data:image/jpeg;base64,$base64String';
+
+      // 1. Save locally in SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('local_profile_image_$uid', base64String);
+
+      // 2. Update Firestore so image appears across ALL other screens in real time
+      final collection = isDoctor ? 'doctors' : 'patients';
+      await FirebaseFirestore.instance.collection(collection).doc(uid).update({
+        'profileImageUrl': dataUrl,
+        'imageUrl': dataUrl,
+      });
+
+      if (!mounted) return;
+      setState(() {
+        localBase64Image = base64String;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('changes_saved'.tr())),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error saving image: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUploading = false;
+        });
+      }
+    }
+  }
+
+  void _showEditProfileDialog(Map<String, dynamic> data, bool isDoctor, String uid) {
+    final nameController = TextEditingController(text: (data['fullName'] ?? '').toString());
+    final specController = TextEditingController(text: (data['specialization'] ?? '').toString());
+    final phoneController = TextEditingController(text: (data['phoneNumber'] ?? data['phone'] ?? '').toString());
+    final addressController = TextEditingController(text: (data['clinicAddress'] ?? data['address'] ?? '').toString());
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text("edit_profile".tr()),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Full Name'),
+                ),
+                if (isDoctor)
+                  TextField(
+                    controller: specController,
+                    decoration: const InputDecoration(labelText: 'Specialization'),
+                  ),
+                TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                ),
+                TextField(
+                  controller: addressController,
+                  decoration: InputDecoration(labelText: isDoctor ? 'Clinic Location' : 'Address'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kTeal),
+              onPressed: () async {
+                final collection = isDoctor ? 'doctors' : 'patients';
+                final updates = <String, dynamic>{
+                  'fullName': nameController.text.trim(),
+                  'phoneNumber': phoneController.text.trim(),
+                  'phone': phoneController.text.trim(),
+                };
+                if (isDoctor) {
+                  updates['specialization'] = specController.text.trim();
+                  updates['clinicAddress'] = addressController.text.trim();
+                } else {
+                  updates['address'] = addressController.text.trim();
+                }
+
+                await FirebaseFirestore.instance.collection(collection).doc(uid).update(updates);
+
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("changes_saved".tr())),
+                );
+              },
+              child: Text("save_changes".tr(), style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,26 +182,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
       builder: (context, snapshot) {
-        var doctorData = snapshot.data?.data() ?? {};
-        var isDoctor = snapshot.hasData && snapshot.data!.exists;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            backgroundColor: kBg,
+            body: Center(child: CircularProgressIndicator(color: kTeal)),
+          );
+        }
 
-        // If not doctor, fallback to patients collection
+        final doctorData = snapshot.data?.data() ?? {};
+        final isDoctor = snapshot.hasData && snapshot.data!.exists;
+
+        // If not doctor, check patients collection
         if (!isDoctor) {
           return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance.collection('patients').doc(uid).snapshots(),
             builder: (context, patientSnapshot) {
+              if (patientSnapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  backgroundColor: kBg,
+                  body: Center(child: CircularProgressIndicator(color: kTeal)),
+                );
+              }
               final pData = patientSnapshot.data?.data() ?? {};
-              return _buildSettingsContent(pData, isDoctor: false);
+              return _buildSettingsContent(pData, isDoctor: false, uid: uid);
             },
           );
         }
 
-        return _buildSettingsContent(doctorData, isDoctor: true);
+        return _buildSettingsContent(doctorData, isDoctor: true, uid: uid);
       },
     );
   }
 
-  Widget _buildSettingsContent(Map<String, dynamic> data, {required bool isDoctor}) {
+  Widget _buildSettingsContent(Map<String, dynamic> data, {required bool isDoctor, required String uid}) {
     final rawName = (data['fullName'] ?? 'User').toString();
     final name = isDoctor ? 'Dr. $rawName' : rawName;
     final specialty = isDoctor ? (data['specialization'] ?? 'Specialist').toString() : 'Patient Account';
@@ -61,9 +222,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final phone = (data['phoneNumber'] ?? data['phone'] ?? '').toString();
     final imageUrl = (data['profileImageUrl'] ?? data['imageUrl'] ?? '').toString();
 
-    final ImageProvider avatarPhoto = imageUrl.isNotEmpty
-        ? NetworkImage(imageUrl)
-        : AssetImage(isDoctor ? 'assets/images/male_doctor.png' : 'assets/images/Patient.png');
+    ImageProvider avatarPhoto;
+    if (localBase64Image != null && localBase64Image!.isNotEmpty) {
+      avatarPhoto = MemoryImage(base64Decode(localBase64Image!));
+    } else if (imageUrl.isNotEmpty && imageUrl.startsWith('data:image')) {
+      final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+      avatarPhoto = MemoryImage(base64Decode(cleanBase64));
+    } else if (imageUrl.isNotEmpty && imageUrl.startsWith('http')) {
+      avatarPhoto = NetworkImage(imageUrl);
+    } else {
+      avatarPhoto = AssetImage(isDoctor ? 'assets/images/male_doctor.png' : 'assets/images/Patient.png');
+    }
 
     return Scaffold(
       backgroundColor: kBg,
@@ -78,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   vertical: 10,
                 ),
                 children: [
-                  _profileCard(name, specialty, email, phone, avatarPhoto),
+                  _profileCard(name, specialty, email, phone, avatarPhoto, data, isDoctor, uid),
                   const SizedBox(height: 14),
                   _securityCard(),
                   const SizedBox(height: 14),
@@ -139,7 +308,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _profileCard(String name, String specialty, String email, String phone, ImageProvider photo) {
+  Widget _profileCard(
+      String name,
+      String specialty,
+      String email,
+      String phone,
+      ImageProvider photo,
+      Map<String, dynamic> data,
+      bool isDoctor,
+      String uid) {
     return _sectionCard(
       icon: Icons.person_outline,
       title: "profile_info_title".tr(),
@@ -148,27 +325,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Row(
             children: [
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundImage: photo,
-                    backgroundColor: Colors.transparent,
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: CircleAvatar(
-                      radius: 14,
-                      backgroundColor: kTeal,
-                      child: const Icon(
-                        Icons.camera_alt,
-                        size: 14,
-                        color: Colors.white,
-                      ),
+              GestureDetector(
+                onTap: () => _pickAndSaveLocalImage(uid, isDoctor),
+                child: Stack(
+                  children: [
+                    CircleAvatar(
+                      radius: 40,
+                      backgroundImage: photo,
+                      backgroundColor: Colors.transparent,
                     ),
-                  ),
-                ],
+                    if (isUploading)
+                      const Positioned.fill(
+                        child: CircularProgressIndicator(color: kTeal),
+                      )
+                    else
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: CircleAvatar(
+                          radius: 14,
+                          backgroundColor: kTeal,
+                          child: const Icon(
+                            Icons.camera_alt,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -205,9 +390,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: double.infinity,
             height: 36,
             child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pushNamed(context, '/doctorprofile');
-              },
+              onPressed: () => _showEditProfileDialog(data, isDoctor, uid),
               icon: const Icon(Icons.edit, size: 16, color: Colors.white),
               label: Text(
                 "edit_profile".tr(),

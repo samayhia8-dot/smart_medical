@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart';
 import 'patient_translator.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -13,8 +16,138 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool notifications = true;
   bool medicationReminders = true;
+  bool isUploading = false;
+  String? localBase64Image;
 
   final Color primaryColor = const Color(0xFF008F83);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocalProfileImage();
+  }
+
+  Future<void> _loadLocalProfileImage() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final savedBase64 = prefs.getString('local_profile_image_$uid');
+    if (savedBase64 != null && savedBase64.isNotEmpty && mounted) {
+      setState(() {
+        localBase64Image = savedBase64;
+      });
+    }
+  }
+
+  Future<void> _pickAndSaveLocalImage(String uid) async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 70,
+        maxWidth: 500,
+        maxHeight: 500,
+      );
+
+      if (pickedFile == null) return;
+
+      setState(() {
+        isUploading = true;
+      });
+
+      final bytes = await pickedFile.readAsBytes();
+      final base64String = base64Encode(bytes);
+      final dataUrl = 'data:image/jpeg;base64,$base64String';
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('local_profile_image_$uid', base64String);
+
+      await FirebaseFirestore.instance.collection('patients').doc(uid).update({
+        'profileImageUrl': dataUrl,
+        'imageUrl': dataUrl,
+      });
+
+      if (!mounted) return;
+      setState(() {
+        localBase64Image = base64String;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('changes_saved'.tr())),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error saving photo: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUploading = false;
+        });
+      }
+    }
+  }
+
+  void _showEditProfileDialog(Map<String, dynamic> data, String uid) {
+    final nameController = TextEditingController(text: (data['fullName'] ?? '').toString());
+    final phoneController = TextEditingController(text: (data['phoneNumber'] ?? data['phone'] ?? '').toString());
+    final addressController = TextEditingController(text: (data['address'] ?? '').toString());
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text("profile_settings".tr()),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Full Name'),
+                ),
+                TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                ),
+                TextField(
+                  controller: addressController,
+                  decoration: const InputDecoration(labelText: 'Address'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
+              onPressed: () async {
+                final updates = <String, dynamic>{
+                  'fullName': nameController.text.trim(),
+                  'phoneNumber': phoneController.text.trim(),
+                  'phone': phoneController.text.trim(),
+                  'address': addressController.text.trim(),
+                };
+
+                await FirebaseFirestore.instance.collection('patients').doc(uid).update(updates);
+
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("changes_saved".tr())),
+                );
+              },
+              child: Text("save_changes".tr(), style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   void showOption(String title, String message) {
     showDialog(
@@ -162,10 +295,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -196,9 +325,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 final email = (data['email'] ?? FirebaseAuth.instance.currentUser?.email ?? '').toString();
                 final imageUrl = (data['profileImageUrl'] ?? data['imageUrl'] ?? '').toString();
 
-                final ImageProvider photo = imageUrl.isNotEmpty
-                    ? NetworkImage(imageUrl)
-                    : const AssetImage('assets/images/Patient.png');
+                ImageProvider photo;
+                if (localBase64Image != null && localBase64Image!.isNotEmpty) {
+                  photo = MemoryImage(base64Decode(localBase64Image!));
+                } else if (imageUrl.isNotEmpty && imageUrl.startsWith('data:image')) {
+                  final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+                  photo = MemoryImage(base64Decode(cleanBase64));
+                } else if (imageUrl.isNotEmpty && imageUrl.startsWith('http')) {
+                  photo = NetworkImage(imageUrl);
+                } else {
+                  photo = const AssetImage('assets/images/Patient.png');
+                }
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(
@@ -207,51 +344,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   child: Column(
                     children: [
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.pushNamed(context, '/patientProfile');
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(15),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 27,
-                                backgroundColor: const Color(0xFFE5F2EE),
-                                backgroundImage: photo,
-                              ),
-                              const SizedBox(width: 15),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    name.trApi(
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
+                      Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          children: [
+                            GestureDetector(
+                              onTap: () => _pickAndSaveLocalImage(uid),
+                              child: Stack(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 27,
+                                    backgroundColor: const Color(0xFFE5F2EE),
+                                    backgroundImage: photo,
+                                  ),
+                                  if (isUploading)
+                                    Positioned.fill(
+                                      child: CircularProgressIndicator(color: primaryColor),
+                                    )
+                                  else
+                                    Positioned(
+                                      bottom: 0,
+                                      right: 0,
+                                      child: CircleAvatar(
+                                        radius: 10,
+                                        backgroundColor: primaryColor,
+                                        child: const Icon(
+                                          Icons.camera_alt,
+                                          size: 10,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                     ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      email.isNotEmpty ? email : 'profile_settings_sub'.tr(),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey,
-                                      ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 15),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  name.trApi(
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    email.isNotEmpty ? email : 'profile_settings_sub'.tr(),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const Icon(
-                                Icons.arrow_forward_ios,
-                                size: 16,
-                              ),
-                            ],
-                          ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.edit, size: 18, color: Colors.grey),
+                              onPressed: () => _showEditProfileDialog(data, uid),
+                            ),
+                          ],
                         ),
                       ),
                       sectionTitle('account'.tr()),
@@ -259,9 +416,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         icon: Icons.person_outline,
                         title: 'profile_settings'.tr(),
                         subtitle: 'profile_settings_sub'.tr(),
-                        onTap: () {
-                          Navigator.pushNamed(context, '/patientProfile');
-                        },
+                        onTap: () => _showEditProfileDialog(data, uid),
                       ),
                       settingItem(
                         icon: Icons.lock_outline,
