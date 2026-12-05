@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -38,6 +37,7 @@ class ChatService {
     required String patientId,
     required String doctorId,
     required String receiverId,
+    required String otherUserName,
     required String text,
     String? fileUrl,
     String? fileName,
@@ -47,16 +47,24 @@ class ChatService {
     if (user == null) throw Exception('User is not logged in');
 
     final isDoctor = user.uid == doctorId;
-    final id = chatId(patientId, doctorId);
 
+    // نقرأ اسم المستخدم الحالي فقط من وثيقته هو (القواعد بتسمح بكده)
+    final myName = await _getName(isDoctor ? 'doctors' : 'patients', user.uid);
+
+    final patientName = isDoctor ? otherUserName : myName;
+    final doctorName = isDoctor ? myName : otherUserName;
+
+    final id = chatId(patientId, doctorId);
     final chatRef = _firestore.collection('chats').doc(id);
     final messageRef = chatRef.collection('messages').doc();
+
+    final cleanText = text.trim();
 
     final message = {
       'messageId': messageRef.id,
       'senderId': user.uid,
       'receiverId': receiverId,
-      'text': text.trim(),
+      'text': cleanText,
       'fileUrl': fileUrl,
       'fileName': fileName,
       'fileType': fileType,
@@ -75,13 +83,12 @@ class ChatService {
         'patientId': patientId,
         'doctorId': doctorId,
         'participants': [patientId, doctorId],
-        'lastMessage': text.trim().isNotEmpty
-            ? text.trim()
-            : (fileName ?? 'Attachment'),
+        'lastMessage':
+        cleanText.isNotEmpty ? cleanText : (fileName ?? 'Attachment'),
         'lastMessageAt': FieldValue.serverTimestamp(),
         'lastSenderId': user.uid,
-        'patientName': await _getName('patients', patientId),
-        'doctorName': await _getName('doctors', doctorId),
+        'patientName': patientName,
+        'doctorName': doctorName,
         if (isDoctor)
           'unreadForPatient': FieldValue.increment(1)
         else
@@ -97,10 +104,7 @@ class ChatService {
     final doc = await _firestore.collection(collection).doc(uid).get();
     final data = doc.data();
 
-    return (data?['fullName'] ??
-        data?['name'] ??
-        data?['email'] ??
-        'User')
+    return (data?['fullName'] ?? data?['name'] ?? data?['email'] ?? 'User')
         .toString();
   }
 
@@ -108,6 +112,7 @@ class ChatService {
     required String patientId,
     required String doctorId,
     required String receiverId,
+    required String otherUserName,
   }) async {
     final file = await FilePicker.pickFile(
       type: FileType.any,
@@ -130,6 +135,7 @@ class ChatService {
       patientId: patientId,
       doctorId: doctorId,
       receiverId: receiverId,
+      otherUserName: otherUserName,
       text: '',
       fileUrl: url,
       fileName: file.name,
@@ -141,10 +147,19 @@ class ChatService {
       String patientId,
       String doctorId,
       ) async {
+    final chatRef =
+    _firestore.collection('chats').doc(chatId(patientId, doctorId));
+
+    // لو الشات لسه متعملش مفيش حاجة تتعلم كمقروءة
+    final chatDoc = await chatRef.get();
+    if (!chatDoc.exists) return;
+
     final unread = await messagesRef(patientId, doctorId)
         .where('receiverId', isEqualTo: currentUid)
         .where('readAt', isNull: true)
         .get();
+
+    final isDoctor = currentUid == doctorId;
 
     final batch = _firestore.batch();
 
@@ -155,18 +170,9 @@ class ChatService {
       });
     }
 
-    final isDoctor = currentUid == doctorId;
-
-    batch.set(
-      _firestore.collection('chats').doc(chatId(patientId, doctorId)),
-      {
-        if (isDoctor)
-          'unreadForDoctor': 0
-        else
-          'unreadForPatient': 0,
-      },
-      SetOptions(merge: true),
-    );
+    batch.update(chatRef, {
+      if (isDoctor) 'unreadForDoctor': 0 else 'unreadForPatient': 0,
+    });
 
     await batch.commit();
   }
