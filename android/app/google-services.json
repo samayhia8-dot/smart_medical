@@ -12,7 +12,20 @@
           "package_name": "com.example.smart_medication_system"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "989141674080-ljn1kohjj7gpfvldhqfhlq9f11cjirpc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.smart_medication_system",
+            "certificate_hash": "8d4bdda8b4fb99f1e094d239b214731e492df354"
+          }
+        },
+        {
+          "client_id": "989141674080-kd9v8da3f9sm94q1bhalst9emneabd8q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyC7rcsrtBYMG29Ty-O2SvyE3VZeAXg7mpE"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "989141674080-kd9v8da3f9sm94q1bhalst9emneabd8q.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "989141674080-v7ir44ei5uoclgasvkp1qut6kffdk42q.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.smartMedicationSystem"
+              }
+            }
+          ]
         }
       }
     }

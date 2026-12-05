@@ -105,7 +105,7 @@ class _LoginFormState extends State<LoginForm> {
 
       Navigator.pushNamed(
         context,
-        widget.isPatient ? '/patientHome' : '/doctorProfile',
+        widget.isPatient ? '/patientHome' : '/doctorHome',
       );
 
     } on FirebaseAuthException catch (e) {

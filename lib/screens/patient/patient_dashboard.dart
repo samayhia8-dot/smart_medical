@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:smart_medication_system/screens/patient/patient_settings.dart';
 
 import '../doctor/doctor_settings.dart';
 import '../emergency_screen.dart';
@@ -78,7 +77,7 @@ class PatientDashboard extends StatelessWidget {
         onPressed: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => PatentSettings()),
+            MaterialPageRoute(builder: (context) => SettingsScreen()),
           );
         },
         backgroundColor: kTeal,

@@ -7,16 +7,31 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../Cubit/post_cubit.dart';
 import '../Model/api_model.dart';
 import '../screens/doctor/doctor_translator.dart';
+import '../screens/patient/patient_translator.dart';
 import 'comment.dart';
 
 class PostCard extends StatelessWidget {
   final PostModel post;
+  final bool isDoctor;
 
-  const PostCard({super.key, required this.post});
+  const PostCard({super.key, required this.post, required this.isDoctor});
 
   static const _navy = Color(0xFF1B3A57);
   static const _grey = Color(0xFF6B8299);
   static const _teal = Color(0xFF1F8A8A);
+
+  Widget _translateApi(String text, {TextStyle? style}) {
+    if (isDoctor) {
+      if (DoctorTranslator.lang.value == 'ar') {
+        return DoctorTranslateExtension(text).trApi(style: style);
+      }
+    } else {
+      if (PatientTranslator.lang.value == 'ar') {
+        return PatientTranslateExtension(text).trApi(style: style);
+      }
+    }
+    return Text(text, style: style);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +40,7 @@ class PostCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
 
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
@@ -45,63 +60,72 @@ class PostCard extends StatelessWidget {
       child: Column(
         children: [
           _buildHeader(),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           _buildContent(),
-          Divider(height: 24),
+          const Divider(height: 24),
           _buildFooter(context),
         ],
       ),
     );
   }
 
-
   Widget _buildHeader() {
+    final langVal = isDoctor ? DoctorTranslator.lang.value : PatientTranslator.lang.value;
+    final isAr = langVal == 'ar';
+    final doctorTitle = post.isDoctorPost
+        ? (isAr ? 'د. ${post.sourceName}' : 'Dr. ${post.sourceName}')
+        : post.sourceName;
+    final badgeTitle = post.isDoctorPost
+        ? (isAr ? 'منشور طبيب' : 'Doctor Post')
+        : (isAr ? 'محتوى عام' : 'API Content');
+    final specTitle = post.isDoctorPost
+        ? post.specialization
+        : (isAr ? 'معلومات طبية' : 'Medical Information');
+
     return Row(
       children: [
         CircleAvatar(
           radius: 22,
-          backgroundColor: Color(0xFFD5F0F0),
+          backgroundColor: const Color(0xFFD5F0F0),
           child: Icon(
-            post.isDoctorPost ? Icons.person : Icons.local_hospital, // جديد
+            post.isDoctorPost ? Icons.person : Icons.local_hospital,
             color: _teal,
           ),
         ),
-        SizedBox(width: 10),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                post.isDoctorPost ? 'Dr. ${post.sourceName}' : post.sourceName, // جديد
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+              _translateApi(
+                doctorTitle,
+                style: const TextStyle(
                   color: _navy,
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                 ),
               ),
-              Text(
-                post.isDoctorPost ? post.specialization : 'Medical Information', // جديد
-                style: TextStyle(color: _grey, fontSize: 12),
+              _translateApi(
+                specTitle,
+                style: const TextStyle(color: _grey, fontSize: 12),
               ),
               Text(
                 timeago.format(post.publishedAt),
-                style: TextStyle(color: _grey, fontSize: 11),
+                style: const TextStyle(color: _grey, fontSize: 11),
               ),
             ],
           ),
         ),
         Container(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: post.isDoctorPost ? Color(0xFFD5F0F0) : Color(0xFFE6DDF7),
+            color: post.isDoctorPost ? const Color(0xFFD5F0F0) : const Color(0xFFE6DDF7),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
-            post.isDoctorPost ? 'Doctor Post' : 'API Content',
+            badgeTitle,
             style: TextStyle(
-              color: post.isDoctorPost ? _teal : Color(0xFF7B5BB5),
+              color: post.isDoctorPost ? _teal : const Color(0xFF7B5BB5),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -110,8 +134,6 @@ class PostCard extends StatelessWidget {
       ],
     );
   }
-
-
 
   Widget _buildContent() {
     return Row(
@@ -126,45 +148,22 @@ class PostCard extends StatelessWidget {
               child: CachedNetworkImage(
                 imageUrl: post.imageUrl,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => Container(color: Color(0xFFEAF2F5)),
+                placeholder: (context, url) => Container(color: const Color(0xFFEAF2F5)),
                 errorWidget: (context, url, error) => Container(
-                  color:  Color(0xFFEAF2F5),
-                  child: Icon(Icons.image_not_supported, color: _grey),
+                  color: const Color(0xFFEAF2F5),
+                  child: const Icon(Icons.image_not_supported, color: _grey),
                 ),
               ),
             ),
           ),
         if (post.imageUrl.isNotEmpty)
-          SizedBox(width: 12),
-        // Expanded(
-        //   child: Column(
-        //     crossAxisAlignment: CrossAxisAlignment.start,
-        //     children: [
-        //       Text(
-        //         post.title,
-        //         maxLines: 2,
-        //         overflow: TextOverflow.ellipsis,
-        //         style: TextStyle(
-        //           color: _navy,
-        //           fontWeight: FontWeight.bold,
-        //           fontSize: 14,
-        //         ),
-        //       ),
-        //       SizedBox(height: 6),
-        //       Text(
-        //         post.description,
-        //         maxLines: post.isDoctorPost ? 6 : 3,
-        //         overflow: TextOverflow.ellipsis,
-        //         style: TextStyle(color: _grey, fontSize: 12),
-        //       ),
-        //     ],
-        //   ),
-        // ),
+          const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              post.title.trApi(
+              _translateApi(
+                post.title,
                 style: const TextStyle(
                   color: _navy,
                   fontWeight: FontWeight.bold,
@@ -172,13 +171,13 @@ class PostCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              post.description.trApi(
+              _translateApi(
+                post.description,
                 style: const TextStyle(color: _grey, fontSize: 12),
               ),
             ],
           ),
         ),
-
       ],
     );
   }
@@ -194,9 +193,9 @@ class PostCard extends StatelessWidget {
             size: 22,
           ),
         ),
-        SizedBox(width: 6),
-        Text('${post.likesCount}', style:  TextStyle(color: _grey)),
-        SizedBox(width: 20),
+        const SizedBox(width: 6),
+        Text('${post.likesCount}', style: const TextStyle(color: _grey)),
+        const SizedBox(width: 20),
         GestureDetector(
           onTap: () async {
             final cubit = context.read<PostCubit>();
@@ -209,12 +208,11 @@ class PostCard extends StatelessWidget {
 
             cubit.refreshInteractions();
           },
-          child:  Icon(Icons.chat_bubble_outline, color: _grey, size: 20),
+          child: const Icon(Icons.chat_bubble_outline, color: _grey, size: 20),
         ),
-        SizedBox(width: 6),
-        Text('${post.commentsCount}', style:  TextStyle(color: _grey)),
-        Spacer(),
-        //Icon(Icons.share_outlined, color: _teal, size: 22),
+        const SizedBox(width: 6),
+        Text('${post.commentsCount}', style: const TextStyle(color: _grey)),
+        const Spacer(),
       ],
     );
   }

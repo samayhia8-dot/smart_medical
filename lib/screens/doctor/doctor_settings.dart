@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smart_medication_system/screens/doctor/doctor_translator.dart';
+
+
 const kTeal = Color(0xFF009C9C);
 const kBlue = Color(0xFF0A5BA5);
 const kBg = Color(0xFFF2FCFC);
@@ -261,10 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               });
             },
           ),
-
-
-
-        const Divider(height: 20, color: Color(0xFFEAF5F4)),
+          const Divider(height: 20, color: Color(0xFFEAF5F4)),
           Row(
             children: [
               const CircleAvatar(

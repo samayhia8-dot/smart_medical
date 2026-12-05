@@ -47,11 +47,5 @@
   "dash_emergency": "Emergency",
   "dash_chat": "Chat with\nPatient",
   "dash_ai": "AI Assistant",
-  "quick_actions": "Quick Actions",
-  "welcome_back": "Welcome Back!",
-  "dr_prefix": "Dr.",
-  "dedication_msg": "Your care makes the world a healthier place.",
-  "specialty_label": "Specialty: "
-
-
+  "quick_actions": "Quick Actions"
 }

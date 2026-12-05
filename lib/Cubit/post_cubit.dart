@@ -1,11 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:meta/meta.dart';
 
 import '../Firebase/firestore/posts_interactioons.dart';
 import '../Model/api_model.dart';
 import '../services/API/apiposts_Service.dart';
-
-
 
 part 'post_state.dart';
 
@@ -13,20 +11,61 @@ class PostCubit extends Cubit<PostState> {
   final PostsApiService _apiService;
   final PostsInteractions _interactions = PostsInteractions();
   String? _searchQuery;
-  PostCubit(this._apiService) : super(PostInitial());
 
-  /// أول تحميل
+  PostCubit(this._apiService) : super(PostInitial()) {
+    loadPosts();
+  }
+
+  /// أول تحميل - إظهار منشورات الأطباء فوراً ثم إكمال تحميل منشورات الـ API
   Future<void> loadPosts() async {
     _searchQuery = null;
-    emit(PostLoading());
+
+    // إرسال التحميل فقط إذا لم يكن هناك منشورات محملة مسبقاً
+    if (state is! PostSuccess || (state as PostSuccess).posts.isEmpty) {
+      emit(PostLoading());
+    }
 
     try {
-      final posts = await _loadAll();
+      // 1. جلب منشورات الأطباء بسرعة وعرضها فوراً
+      List<PostModel> doctorPosts = [];
+      try {
+        doctorPosts = await _interactions.getDoctorPosts();
+        doctorPosts = await _withInteractions(doctorPosts);
+        if (!isClosed && doctorPosts.isNotEmpty) {
+          emit(PostSuccess(doctorPosts));
+        }
+      } catch (e) {
+        print('Error loading doctor posts: $e');
+      }
+
+      // 2. جلب منشورات الـ API في الخلفية
+      List<PostModel> apiPosts = [];
+      try {
+        apiPosts = await _apiService.fetchPosts();
+        apiPosts = await _withInteractions(apiPosts);
+      } catch (e) {
+        print('Error loading API posts: $e');
+      }
+
       if (isClosed) return;
-      emit(PostSuccess(posts));
+
+      // 3. دمج القائمتين وإرسال النتيجة النهائية
+      List<PostModel> all = [];
+      all.addAll(doctorPosts);
+
+      for (var apiPost in apiPosts) {
+        bool exists = all.any((p) => p.id == apiPost.id || p.title.trim().toLowerCase() == apiPost.title.trim().toLowerCase());
+        if (!exists) {
+          all.add(apiPost);
+        }
+      }
+
+      emit(PostSuccess(all.isNotEmpty ? all : doctorPosts));
     } catch (e) {
       if (isClosed) return;
-      emit(PostError(_cleanMessage(e)));
+      if (state is! PostSuccess) {
+        emit(PostError(_cleanMessage(e)));
+      }
     }
   }
 
@@ -51,6 +90,7 @@ class PostCubit extends Cubit<PostState> {
     final current = state;
     if (current is! PostSuccess) return;
     if (current.isLoadingMore) return;
+
     final loadingState = PostSuccess(current.posts, isLoadingMore: true);
     emit(loadingState);
 
@@ -59,6 +99,7 @@ class PostCubit extends Cubit<PostState> {
       final newPosts = await _withInteractions(apiPosts);
       if (isClosed) return;
       if (!identical(state, loadingState)) return;
+
       final all = List<PostModel>.from(current.posts);
       for (var post in newPosts) {
         final title = post.title.toLowerCase().trim();
@@ -112,7 +153,8 @@ class PostCubit extends Cubit<PostState> {
     _searchQuery = null;
     await loadPosts();
   }
-  ///firebase
+
+  /// firebase
   Future<List<PostModel>> _withInteractions(List<PostModel> posts) async {
     try {
       return await _interactions.addInteractions(posts);
@@ -123,18 +165,31 @@ class PostCubit extends Cubit<PostState> {
 
   /// منشورات الدكاترة فوق، وبعدهم منشورات GNews
   Future<List<PostModel>> _loadAll() async {
-    final apiPosts = await _apiService.fetchPosts();
-
     List<PostModel> doctorPosts = [];
     try {
       doctorPosts = await _interactions.getDoctorPosts();
     } catch (e) {
+      print('Error loading doctor posts: $e');
       doctorPosts = [];
+    }
+
+    List<PostModel> apiPosts = [];
+    try {
+      apiPosts = await _apiService.fetchPosts();
+    } catch (e) {
+      print('Error loading API posts: $e');
+      apiPosts = [];
     }
 
     List<PostModel> all = [];
     all.addAll(doctorPosts);
-    all.addAll(apiPosts);
+
+    for (var apiPost in apiPosts) {
+      bool exists = all.any((p) => p.id == apiPost.id || p.title.trim().toLowerCase() == apiPost.title.trim().toLowerCase());
+      if (!exists) {
+        all.add(apiPost);
+      }
+    }
 
     return await _withInteractions(all);
   }
@@ -154,7 +209,6 @@ class PostCubit extends Cubit<PostState> {
       emit(PostSuccess(posts));
     }
   }
-
 
   String _cleanMessage(Object e) {
     return e.toString().replaceFirst('Exception: ', '');

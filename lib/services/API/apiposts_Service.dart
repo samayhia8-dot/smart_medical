@@ -1,35 +1,31 @@
 import 'dart:math';
 
-
-
 import 'package:dio/dio.dart';
 import 'package:smart_medication_system/Firebase/firestore/keys.dart';
 
 import '../../Model/api_model.dart';
 
-
 class PostsApiService {
-
   final Dio _dio = Dio(BaseOptions(
     baseUrl: 'https://gnews.io/api/v4',
     connectTimeout: const Duration(seconds: 15),
     receiveTimeout: const Duration(seconds: 15),
   ));
 
-
-
   static const List<String> _topics = [
-    'heart health',
-    'diabetes',
+    'health',
+    'medicine',
     'nutrition',
-    'medication',
-    'immune system',
-    'healthy diet',
-    'blood pressure',
+    'diabetes',
+    'wellness',
+    'diet',
+    'pharmacy',
     'vitamins',
-    'sleep health',
-    'cholesterol',
+    'disease',
+    'treatment',
+    'medical',
   ];
+
   List<PostModel> _removeDuplicates(List<PostModel> posts) {
     final List<PostModel> result = [];
     final ids = <String>{};
@@ -49,21 +45,24 @@ class PostsApiService {
   }
 
   Future<List<PostModel>> _request(Map<String, dynamic> params) async {
-    await Keys.load();
-    params['lang'] = 'en';
-    params['max'] = 10;
-    params['apikey'] = Keys.gnews;
-
     try {
+      await Keys.load();
+      params['lang'] = 'en';
+      params['max'] = 10;
+      if (Keys.gnews.isNotEmpty) {
+        params['token'] = Keys.gnews;
+      }
+
       final response = await _dio.get('/search', queryParameters: params);
       final articles = (response.data['articles'] as List?) ?? [];
 
       return _removeDuplicates(articles
           .map((e) => PostModel.fromJson(e as Map<String, dynamic>))
-          .where((p) => p.title.isNotEmpty && p.imageUrl.isNotEmpty)
+          .where((p) => p.title.isNotEmpty)
           .toList());
-    } on DioException catch (e) {
-      throw Exception(e.message ?? 'Failed to load posts');
+    } catch (e) {
+      print('PostsApiService error: $e');
+      return [];
     }
   }
 
