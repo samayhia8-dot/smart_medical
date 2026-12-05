@@ -1,26 +1,34 @@
-
-
-
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:translator/translator.dart';
 
 class DoctorTranslator {
-
   static final ValueNotifier<String> lang = ValueNotifier<String>('en');
-  static Map<String, String> _localizedStrings = {};
+  static Map<String, Map<String, String>> _allStrings = {};
   static final GoogleTranslator _googleTranslator = GoogleTranslator();
 
+  static Future<void> init() async {
+    try {
+      String arString = await rootBundle.loadString('assets/translations/doctor/ar.json');
+      Map<String, dynamic> arMap = json.decode(arString);
+      _allStrings['ar'] = arMap.map((key, value) => MapEntry(key, value.toString()));
+
+      String enString = await rootBundle.loadString('assets/translations/doctor/en.json');
+      Map<String, dynamic> enMap = json.decode(enString);
+      _allStrings['en'] = enMap.map((key, value) => MapEntry(key, value.toString()));
+    } catch (e) {
+      print('Error loading doctor translations: $e');
+    }
+  }
 
   static Future<void> load() async {
-    String jsonString = await rootBundle.loadString('assets/translations/doctor/${lang.value}.json');
-    Map<String, dynamic> jsonMap = json.decode(jsonString);
-    _localizedStrings = jsonMap.map((key, value) => MapEntry(key, value.toString()));
+    await init();
   }
 
   static String translate(String key) {
-    return _localizedStrings[key] ?? key;
+    final currentLang = lang.value;
+    return _allStrings[currentLang]?[key] ?? _allStrings['en']?[key] ?? key;
   }
 
   static Widget translateApiText(String text, {TextStyle? style, TextAlign? textAlign}) {
@@ -39,7 +47,6 @@ class DoctorTranslator {
     );
   }
 }
-
 
 extension DoctorTranslateExtension on String {
   String tr() => DoctorTranslator.translate(this);

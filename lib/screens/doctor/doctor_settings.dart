@@ -10,14 +10,14 @@ const kTeal = Color(0xFF009C9C);
 const kBlue = Color(0xFF0A5BA5);
 const kBg = Color(0xFFF2FCFC);
 
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+class DoctorSettingsScreen extends StatefulWidget {
+  const DoctorSettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<DoctorSettingsScreen> createState() => _DoctorSettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _DoctorSettingsScreenState extends State<DoctorSettingsScreen> {
   bool apptReminders = true;
   bool patientMessages = true;
   bool medicationAlerts = true;
@@ -547,11 +547,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ],
-                  onChanged: (langCode) {
+                  onChanged: (langCode) async {
                     if (langCode != null) {
                       setState(() {
                         DoctorTranslator.lang.value = langCode;
                       });
+                      final uid = FirebaseAuth.instance.currentUser?.uid;
+                      if (uid != null) {
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setString('doctor_lang_$uid', langCode);
+                      }
                     }
                   },
                 ),
@@ -566,13 +571,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _logoutBtn() {
     return InkWell(
       onTap: () async {
-        await FirebaseAuth.instance.signOut();
-        if (!mounted) return;
-        Navigator.pushNamedAndRemoveUntil(
-          context,
+        DoctorTranslator.lang.value = 'en';
+        Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
           '/roleSelection',
           (route) => false,
         );
+        await FirebaseAuth.instance.signOut();
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
