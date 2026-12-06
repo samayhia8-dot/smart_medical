@@ -35,13 +35,7 @@ class MyApp extends StatelessWidget {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         initialRoute: '/',
-        routes: {
-          ...navigationRoutes,
-
-          // Profiles
-          '/patientProfile': (context) => const PatientProfileScreen(),
-          '/doctorProfile': (context) => const DoctorProfileScreen(),
-        },
+        routes: navigationRoutes,
       ),
     );
   }
