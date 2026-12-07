@@ -61,7 +61,8 @@ class PatientDashboard extends StatelessWidget {
                   const SizedBox(height: 16),
                   _welcomeCard(patientName, patientIdTag, patientPhoto),
                   const SizedBox(height: 16),
-                  _statsRow(uid),
+                  // _statsRow(uid),
+                  _statsRow(context),
                   const SizedBox(height: 20),
                   _sectionTitle(),
                   const SizedBox(height: 12),
@@ -208,7 +209,9 @@ class PatientDashboard extends StatelessWidget {
     );
   }
 
-  Widget _statsRow(String uid) {
+  Widget _statsRow(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('patients')
@@ -216,61 +219,143 @@ class PatientDashboard extends StatelessWidget {
           .collection('medications')
           .snapshots(),
       builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
-        final totalMeds = docs.length;
-
-        int completed = 0;
-        int remaining = 0;
-
-        for (var doc in docs) {
-          final data = doc.data() as Map<String, dynamic>;
-          final status = data['status']?.toString() ?? '';
-          if (status == 'Taken') {
-            completed++;
-          } else {
-            remaining++;
-          }
+        int count = 0;
+        if (snapshot.hasData) {
+          count = snapshot.data!.docs.length;
         }
 
         return Row(
           children: [
-            _statCard(Icons.medication, 'total_medications'.tr(), '$totalMeds',
-                '$totalMeds ${'registered'.tr()}', Colors.teal),
+            _statCard(
+              Icons.medication,
+              'Total\nMedications',
+              '$count',
+              'Tap to add',
+              Colors.teal,
+              () {
+                _showAddDialog(context);
+              },
+            ),
             const SizedBox(width: 8),
-            _statCard(Icons.calendar_month, 'todays_doses'.tr(),
-                '${completed + remaining}', '$remaining ${'remaining'.tr()}', Colors.lightBlue),
+            _statCard(
+              Icons.calendar_month,
+              "Today's\nDoses",
+              '$count',
+              'Scheduled',
+              Colors.lightBlue,
+              null,
+            ),
             const SizedBox(width: 8),
-            _statCard(Icons.check_circle, 'completed_doses'.tr(), '$completed',
-                completed > 0 ? 'great_job'.tr() : 'keep_going'.tr(), Colors.green),
+            _statCard(
+              Icons.check_circle,
+              'Completed\nDoses',
+              '0',
+              'None yet',
+             Colors.green,
+             null,
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _statCard(
-      IconData icon, String title, String number, String sub, Color color) {
+  Widget _statCard(IconData icon, String title, String number, String sub,
+      Color color, VoidCallback? onTap) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-            color: Colors.white, borderRadius: BorderRadius.circular(16)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              backgroundColor: color.withOpacity(0.15),
-              child: Icon(icon, color: color),
-            ),
-            const SizedBox(height: 6),
-            Text(title, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-            Text(number,
-                style: const TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.bold, color: kDark)),
-            Text(sub, style: const TextStyle(fontSize: 11, color: kTeal)),
-          ],
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              color: Colors.white, borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                backgroundColor: color.withOpacity(0.15),
+                child: Icon(icon, color: color),
+              ),
+              const SizedBox(height: 6),
+              Text(title,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              Text(number,
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.bold, color: kDark)),
+              Text(sub, style: const TextStyle(fontSize: 11, color: kTeal)),
+            ],
+          ),
         ),
       ),
+    );
+  }
+  void _showAddDialog(BuildContext context) {
+    final nameController = TextEditingController();
+    final dosageController = TextEditingController();
+    final frequencyController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Add Medication'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Name'),
+              ),
+              TextField(
+                controller: dosageController,
+                decoration: const InputDecoration(labelText: 'Dosage'),
+              ),
+              TextField(
+                controller: frequencyController,
+                decoration: const InputDecoration(labelText: 'Frequency'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                if (nameController.text.trim().isEmpty) {
+                  return;
+                }
+
+                final uid = FirebaseAuth.instance.currentUser!.uid;
+                
+                try {
+                  await FirebaseFirestore.instance
+                      .collection('patients')
+                      .doc(uid)
+                      .collection('medications')
+                      .add({
+                    'name': nameController.text.trim(),
+                    'dosage': dosageController.text.trim(),
+                    'frequency': frequencyController.text.trim(),
+                    'status': 'Upcoming',
+                    'createdAt': FieldValue.serverTimestamp(),
+                  });
+                  Navigator.pop(dialogContext);
+                } catch (e) {
+                  Navigator.pop(dialogContext);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Could not add: $e')),
+                  );
+                }
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        );
+      },
     );
   }
 
