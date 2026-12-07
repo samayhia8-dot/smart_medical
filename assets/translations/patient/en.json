@@ -83,5 +83,21 @@
   "safety_desc": "In case of severe symptoms (chest pain, shortness of breath, loss of consciousness...), please call emergency services immediately.",
   "enable_location_msg": "Please enable location services",
   "location_denied_msg": "Location permission denied",
-  "my_location_text": "My Location"
+  "my_location_text": "My Location",
+  "edit_info": "Edit Info",
+  "add_edit_profile_info": "Add & Edit Profile Info",
+  "save_changes": "Save Changes",
+  "cancel": "Cancel",
+  "info_saved_success": "Information saved successfully!",
+  "full_name": "Full Name",
+  "full_name_label": "Full Name",
+  "phone_number_label": "Phone Number",
+  "dob_label": "Date of Birth (YYYY-MM-DD)",
+  "gender_label": "Gender (Male / Female)",
+  "blood_type_label": "Blood Type (e.g. A+, O+)",
+  "height_label": "Height (cm)",
+  "weight_label": "Weight (kg)",
+  "chronic_conditions_label": "Chronic Conditions",
+  "address_label": "Address",
+  "last_checkup_label": "Last Checkup Date"
 }
