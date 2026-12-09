@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_medication_system/screens/patient/Patient_Post.dart';
 import 'package:smart_medication_system/screens/patient/patient_profile.dart';
 import 'package:smart_medication_system/screens/patient/patient_settings.dart';
@@ -21,8 +23,24 @@ class _PatientMainScreenState extends State<PatientMainScreen> {
     PatientDashboard(),
     posts(),
     PatientProfileScreen(),
-    SettingsScreen(),
+    PatientSettingsScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserLang();
+  }
+
+  Future<void> _loadUserLang() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final savedLang = prefs.getString('patient_lang_$uid') ?? 'en';
+    if (PatientTranslator.lang.value != savedLang) {
+      PatientTranslator.lang.value = savedLang;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

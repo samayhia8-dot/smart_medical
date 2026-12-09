@@ -6,14 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'patient_translator.dart';
 
-class PatentSettings extends StatefulWidget {
-  const PatentSettings({super.key});
+class PatientSettingsScreen extends StatefulWidget {
+  const PatientSettingsScreen({super.key});
 
   @override
-  State<PatentSettings> createState() => _SettingsScreenState();
+  State<PatientSettingsScreen> createState() => _PatientSettingsScreenState();
 }
 
-class _SettingsScreenState extends State<PatentSettings> {
+class _PatientSettingsScreenState extends State<PatientSettingsScreen> {
   bool notifications = true;
   bool medicationReminders = true;
   bool isUploading = false;
@@ -178,19 +178,14 @@ class _SettingsScreenState extends State<PatentSettings> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
               onPressed: () async {
-                final nav = Navigator.of(context);
-                nav.pop();
-                await FirebaseAuth.instance.signOut();
-                if (!mounted) return;
-                nav.pushNamedAndRemoveUntil(
+                Navigator.of(context, rootNavigator: true).pop();
+                PatientTranslator.lang.value = 'en';
+                Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
                   '/roleSelection',
                   (route) => false,
                 );
+                await FirebaseAuth.instance.signOut();
               },
               child: Text(
                 'logout'.tr(),
@@ -482,11 +477,16 @@ class _SettingsScreenState extends State<PatentSettings> {
                               child: Text('العربية 🇪🇬', style: TextStyle(fontSize: 13)),
                             ),
                           ],
-                          onChanged: (code) {
+                          onChanged: (code) async {
                             if (code != null) {
                               setState(() {
                                 PatientTranslator.lang.value = code;
                               });
+                              final uid = FirebaseAuth.instance.currentUser?.uid;
+                              if (uid != null) {
+                                final prefs = await SharedPreferences.getInstance();
+                                await prefs.setString('patient_lang_$uid', code);
+                              }
                             }
                           },
                         ),

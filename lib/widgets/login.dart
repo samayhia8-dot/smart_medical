@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 class LoginForm extends StatefulWidget {
   final bool isPatient;
@@ -80,9 +80,10 @@ class _LoginFormState extends State<LoginForm> {
       }
 
       final data = userDoc.data()!;
+      final expectedRole = widget.isPatient ? 'patient' : 'doctor';
+      final actualRole = data['role']?.toString();
 
-      if (data['uid'] != user.uid ||
-          data['role'] != (widget.isPatient ? 'patient' : 'doctor')) {
+      if (actualRole != null && actualRole != expectedRole) {
         await FirebaseAuth.instance.signOut();
 
         if (!mounted) return;
@@ -95,6 +96,13 @@ class _LoginFormState extends State<LoginForm> {
         return;
       }
 
+      if (data['uid'] == null || data['role'] == null) {
+        await userDoc.reference.set({
+          'uid': user.uid,
+          'role': expectedRole,
+        }, SetOptions(merge: true));
+      }
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -103,9 +111,10 @@ class _LoginFormState extends State<LoginForm> {
         ),
       );
 
-      Navigator.pushNamed(
+      Navigator.pushNamedAndRemoveUntil(
         context,
-        widget.isPatient ? '/patientHome' : '/doctorHome',
+        widget.isPatient ? '/patientHome' : '/DoctorDashboard',
+        (route) => false,
       );
 
     } on FirebaseAuthException catch (e) {
@@ -148,6 +157,63 @@ class _LoginFormState extends State<LoginForm> {
       if (mounted) {
         setState(() => isLoading = false);
       }
+    }
+  }
+
+  Future<void> loginWithGoogle() async {
+    setState(() => isLoading = true);
+
+    try {
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      final AuthCredential credential = GoogleAuthProvider.credential(
+        idToken: googleUser.authentication.idToken,
+      );
+
+      final UserCredential result =
+          await FirebaseAuth.instance.signInWithCredential(credential);
+      final User? user = result.user;
+
+      if (user == null) {
+        throw Exception('Unable to sign in with Google');
+      }
+
+      final collection = widget.isPatient ? 'patients' : 'doctors';
+      final docRef =
+          FirebaseFirestore.instance.collection(collection).doc(user.uid);
+
+      if (!(await docRef.get()).exists) {
+        await docRef.set({
+          'uid': user.uid,
+          'role': widget.isPatient ? 'patient' : 'doctor',
+          'email': user.email ?? '',
+          'fullName': user.displayName ?? (widget.isPatient ? 'Patient' : 'Doctor'),
+          'profileImageUrl': user.photoURL ?? '',
+          'imageUrl': user.photoURL ?? '',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Login successful'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        widget.isPatient ? '/patientHome' : '/DoctorDashboard',
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
@@ -482,15 +548,7 @@ class _LoginFormState extends State<LoginForm> {
                   width: double.infinity,
                   height: 58,
                   child: OutlinedButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Google Sign-In is not configured yet',
-                          ),
-                        ),
-                      );
-                    },
+                    onPressed: isLoading ? null : loginWithGoogle,
                     style: OutlinedButton.styleFrom(
                       backgroundColor: Colors.white,
                       side: const BorderSide(

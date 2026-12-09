@@ -16,29 +16,35 @@ class PostCubit extends Cubit<PostState> {
     loadPosts();
   }
 
-  /// أول تحميل - إظهار منشورات الأطباء فوراً ثم إكمال تحميل منشورات الـ API
+  /// تحميل فائق السرعة - إظهار المنشورات فوراً بدون انتظار
   Future<void> loadPosts() async {
     _searchQuery = null;
 
-    // إرسال التحميل فقط إذا لم يكن هناك منشورات محملة مسبقاً
     if (state is! PostSuccess || (state as PostSuccess).posts.isEmpty) {
       emit(PostLoading());
     }
 
     try {
-      // 1. جلب منشورات الأطباء بسرعة وعرضها فوراً
+      // 1. جلب منشورات الأطباء وعرضها فوراً بأقصى سرعة
       List<PostModel> doctorPosts = [];
       try {
         doctorPosts = await _interactions.getDoctorPosts();
-        doctorPosts = await _withInteractions(doctorPosts);
         if (!isClosed && doctorPosts.isNotEmpty) {
-          emit(PostSuccess(doctorPosts));
+          emit(PostSuccess(doctorPosts)); // ظهور فوري في أقل من جزء من الثانية
         }
       } catch (e) {
         print('Error loading doctor posts: $e');
       }
 
-      // 2. جلب منشورات الـ API في الخلفية
+      // 2. جلب التفاعلات وتحديثها في الخلفية
+      if (doctorPosts.isNotEmpty) {
+        doctorPosts = await _withInteractions(doctorPosts);
+        if (!isClosed) {
+          emit(PostSuccess(doctorPosts));
+        }
+      }
+
+      // 3. جلب منشورات الـ API في الخلفية
       List<PostModel> apiPosts = [];
       try {
         apiPosts = await _apiService.fetchPosts();
@@ -49,7 +55,6 @@ class PostCubit extends Cubit<PostState> {
 
       if (isClosed) return;
 
-      // 3. دمج القائمتين وإرسال النتيجة النهائية
       List<PostModel> all = [];
       all.addAll(doctorPosts);
 
@@ -60,7 +65,11 @@ class PostCubit extends Cubit<PostState> {
         }
       }
 
-      emit(PostSuccess(all.isNotEmpty ? all : doctorPosts));
+      if (all.isNotEmpty) {
+        emit(PostSuccess(all));
+      } else if (doctorPosts.isEmpty && apiPosts.isEmpty && state is! PostSuccess) {
+        emit(PostSuccess([]));
+      }
     } catch (e) {
       if (isClosed) return;
       if (state is! PostSuccess) {

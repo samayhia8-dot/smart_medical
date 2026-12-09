@@ -171,6 +171,154 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     }
   }
 
+  void _showEditProfileDialog() {
+    final nameController = TextEditingController(text: _fullName == 'not_added_yet'.tr() ? '' : _fullName);
+    final phoneController = TextEditingController(text: _phoneNumber == 'not_added_yet'.tr() ? '' : _phoneNumber);
+    final dobController = TextEditingController(text: _dateOfBirth == 'not_added_yet'.tr() ? '' : _dateOfBirth);
+    final genderController = TextEditingController(text: _gender == 'not_added_yet'.tr() ? '' : _gender);
+    final bloodController = TextEditingController(text: _bloodType == 'not_added_yet'.tr() ? '' : _bloodType);
+    final heightController = TextEditingController(text: _height.contains('cm') ? _height.replaceAll(' cm', '') : (_height == 'not_added_yet'.tr() ? '' : _height));
+    final weightController = TextEditingController(text: _weight.contains('kg') ? _weight.replaceAll(' kg', '') : (_weight == 'not_added_yet'.tr() ? '' : _weight));
+    final chronicController = TextEditingController(text: _chronicConditions == 'not_added_yet'.tr() ? '' : _chronicConditions);
+    final addressController = TextEditingController(text: _address == 'not_added_yet'.tr() ? '' : _address);
+    final checkupController = TextEditingController(text: _lastCheckup == 'not_added_yet'.tr() ? '' : _lastCheckup);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        height: MediaQuery.of(context).size.height * 0.85,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(25),
+            topRight: Radius.circular(25),
+          ),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          MediaQuery.of(context).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.edit_note, color: Color(0xFF078F95), size: 28),
+                const SizedBox(width: 10),
+                Text(
+                  'add_edit_profile_info'.tr(),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF183F59),
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: Colors.grey),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            Expanded(
+              child: ListView(
+                children: [
+                  _buildTextField(nameController, 'full_name'.tr(), Icons.person),
+                  _buildTextField(phoneController, 'phone_number'.tr(), Icons.phone),
+                  _buildTextField(dobController, 'date_of_birth'.tr(), Icons.calendar_today),
+                  _buildTextField(genderController, 'gender'.tr(), Icons.wc),
+                  _buildTextField(bloodController, 'blood_type'.tr(), Icons.water_drop),
+                  _buildTextField(heightController, 'height'.tr(), Icons.height),
+                  _buildTextField(weightController, 'weight'.tr(), Icons.monitor_weight),
+                  _buildTextField(chronicController, 'chronic_conditions'.tr(), Icons.medical_services),
+                  _buildTextField(addressController, 'address'.tr(), Icons.location_on),
+                  _buildTextField(checkupController, 'last_checkup'.tr(), Icons.event_available),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF078F95),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () async {
+                  final user = FirebaseAuth.instance.currentUser;
+                  if (user == null) return;
+
+                  await FirebaseFirestore.instance.collection('patients').doc(user.uid).update({
+                    'fullName': nameController.text.trim(),
+                    'phoneNumber': phoneController.text.trim(),
+                    'dateOfBirth': dobController.text.trim(),
+                    'gender': genderController.text.trim(),
+                    'bloodType': bloodController.text.trim(),
+                    'height': heightController.text.trim(),
+                    'weight': weightController.text.trim(),
+                    'chronicConditions': chronicController.text.trim(),
+                    'address': addressController.text.trim(),
+                    'lastCheckup': checkupController.text.trim(),
+                  });
+
+                  if (!mounted) return;
+                  Navigator.pop(context);
+                  _loadPatientData();
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('info_saved_success'.tr()),
+                      backgroundColor: const Color(0xFF078F95),
+                    ),
+                  );
+                },
+                child: Text(
+                  'save_changes'.tr(),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTextField(TextEditingController controller, String label, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextField(
+        controller: controller,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon, color: const Color(0xFF078F95), size: 20),
+          filled: true,
+          fillColor: const Color(0xFFF4FBFB),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF078F95), width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -254,6 +402,30 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: _showEditProfileDialog,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit, color: Color(0xFF078F95), size: 16),
+                                SizedBox(width: 4),
+                                Text(
+                                  'edit_info'.tr(),
+                                  style: TextStyle(
+                                    color: Color(0xFF078F95),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],

@@ -83,5 +83,21 @@
   "safety_desc": "في حالة وجود أعراض شديدة (ألم في الصدر، ضيق في التنفس، فقدان الوعي...)، يرجى الاتصال بخدمات الطوارئ فوراً.",
   "enable_location_msg": "الرجاء تفعيل خدمات الموقع",
   "location_denied_msg": "تم رفض إذن الوصول للموقع",
-  "my_location_text": "موقعي الحالي"
+  "my_location_text": "موقعي الحالي",
+  "edit_info": "تعديل البيانات",
+  "add_edit_profile_info": "إضافة وتعديل بيانات الملف",
+  "save_changes": "حفظ التغييرات",
+  "cancel": "إلغاء",
+  "info_saved_success": "تم حفظ المعلومات بنجاح!",
+  "full_name": "الاسم الكامل",
+  "full_name_label": "الاسم الكامل",
+  "phone_number_label": "رقم الهاتف",
+  "dob_label": "تاريخ الميلاد (السنة-الشهر-اليوم)",
+  "gender_label": "الجنس (ذكر / أنثى)",
+  "blood_type_label": "فصيلة الدم (مثل A+, O+)",
+  "height_label": "الطول (سم)",
+  "weight_label": "الوزن (كجم)",
+  "chronic_conditions_label": "الأمراض المزمنة",
+  "address_label": "العنوان",
+  "last_checkup_label": "تاريخ آخر فحص"
 }
