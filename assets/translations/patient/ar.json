@@ -110,5 +110,6 @@
   "taken_status": "تم الأخذ",
   "hours": "ساعات",
   "minutes": "دقيقة",
-  "are_you_sure_delete_doctor": "هل أنت متأكد من حذف الطبيب؟"
+  "are_you_sure_delete_doctor": "هل أنت متأكد من حذف الطبيب؟",
+  "confirm_delete": "تأكيد الحذف"
 }

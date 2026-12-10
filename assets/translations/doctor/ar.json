@@ -65,5 +65,21 @@
   "dash_emergency": "الطوارئ",
   "dash_chat": "المحادثة\nمع المريض",
   "dash_ai": "مساعد الذكاء الاصطناعي",
-  "quick_actions": "إجراءات سريعة"
+  "quick_actions": "إجراءات سريعة",
+  "doctor_profile_title": "الملف الشخصي للطبيب",
+  "verified_doctor": "طبيب معتمد",
+  "active_status": "نشط",
+  "status_title": "الحالة",
+  "daily_schedule": "يومياً",
+  "schedule_title": "الجدول",
+  "rating_title": "التقييم",
+  "about_doctor": "عن الطبيب",
+  "about_doctor_sub": "طبيب متخصص ومكرس لتقديم أفضل رعاية صحية ذات جودة عالية.",
+  "professional_info": "المعلومات المهنية",
+  "specialty": "التخصص",
+  "clinic_location": "موقع العيادة",
+  "contact_info": "معلومات التواصل",
+  "phone_number": "رقم الهاتف",
+  "email_address": "البريد الإلكتروني",
+  "not_specified": "غير محدد"
 }

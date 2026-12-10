@@ -423,7 +423,6 @@ class PatientDashboard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // الصف العلوي: العنوان وزرار الإضافة (+ Add)
           Row(
             children: [
               const Icon(Icons.calendar_month, color: kTeal),
@@ -470,8 +469,6 @@ class PatientDashboard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-
-          // جلب أدوية المريض وعرضها في سكرول أفقي (Horizontal)
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance
                 .collection('patients')
@@ -514,9 +511,8 @@ class PatientDashboard extends StatelessWidget {
                   ),
                 );
               }
-              // تحديد ارتفاع ثابت ومحكم للكارت (مثلاً 180) علشان الأدوية تعمل سكرول جواه لفوق ولتحت ↕️
               return SizedBox(
-                height: 200,
+                height: 240,
                 child: ListView.builder(
                   scrollDirection: Axis.vertical,
                   physics: const BouncingScrollPhysics(),
@@ -528,18 +524,18 @@ class PatientDashboard extends StatelessWidget {
 
                     final name = data['name']?.toString() ?? '';
                     final intervalHours = int.tryParse(data['intervalHours']?.toString() ?? '24') ?? 24;
+                    final timesPerDay = int.tryParse(data['timesPerDay']?.toString() ?? '1') ?? 1;
+                    final int takenCount = int.tryParse(data['takenCount']?.toString() ?? '0') ?? 0;
 
                     final Timestamp? nextDoseTimestamp = data['nextDoseAt'] as Timestamp?;
                     String timeRemainingStr = '';
                     bool isTimeForDose = false;
-
-                    // فحص التوقيت الحالي وحساب الحالة ديناميكياً
                     if (nextDoseTimestamp != null) {
                       final DateTime nextDoseTime = nextDoseTimestamp.toDate();
                       final Duration difference = nextDoseTime.difference(DateTime.now());
 
                       if (difference.isNegative) {
-                        timeRemainingStr = 'dose_time_arrived'.tr();
+                        timeRemainingStr = 'Dose time has arrived'.tr().isNotEmpty ? 'Dose time has arrived'.tr() : 'حان موعد الجرعة';
                         isTimeForDose = true;
                       } else {
                         final int hours = difference.inHours;
@@ -548,11 +544,10 @@ class PatientDashboard extends StatelessWidget {
                       }
                     }
 
-                    // تحديد لون وحالة النص بناءً على توقيت الجرعة
                     Color statusColor = isTimeForDose ? Colors.orange : Colors.green;
                     String statusText = isTimeForDose
-                        ? 'not_taken_yet'.tr()
-                        : 'taken_status'.tr();
+                        ? ('not_taken_yet'.tr().isNotEmpty ? 'not_taken_yet'.tr() : 'لم يؤخذ')
+                        : ('taken_status'.tr().isNotEmpty ? 'taken_status'.tr() : 'تم الأخذ');
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12, left: 4, right: 4),
@@ -570,7 +565,6 @@ class PatientDashboard extends StatelessWidget {
                             child: Icon(Icons.medication, color: statusColor, size: 24),
                           ),
                           const SizedBox(width: 12),
-                          // بيانات الدواء والعداد التنازلي على اليسار
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -580,16 +574,20 @@ class PatientDashboard extends StatelessWidget {
                                   name,
                                   style: const TextStyle(fontWeight: FontWeight.bold, color: kDark, fontSize: 16),
                                 ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${'completed'.tr().isNotEmpty ? 'completed'.tr() : 'خلص'} $takenCount ${'of'.tr().isNotEmpty ? 'of'.tr() : 'من'} $timesPerDay',
+                                  style: const TextStyle(fontSize: 12, color: kDark, fontWeight: FontWeight.w600),
+                                ),
                                 const SizedBox(height: 4),
                                 Text(
                                   timeRemainingStr,
-                                  style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+                                  style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w500),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          // الصف الأيمن: يحتوي على كلمة الحالة وجنبها زرار الـ Take مباشرة
+                          const SizedBox(width: 4),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -597,20 +595,35 @@ class PatientDashboard extends StatelessWidget {
                                 statusText,
                                 style: TextStyle(fontSize: 13, color: statusColor, fontWeight: FontWeight.bold),
                               ),
-                              const SizedBox(width: 10), // مسافة بين الكلمة والزرار
+                              const SizedBox(width: 8),
                               ElevatedButton(
                                 onPressed: isTimeForDose
                                     ? () async {
-                                  final DateTime nextDoseTime = DateTime.now().add(Duration(hours: intervalHours));
+                                  final int newTakenCount = takenCount + 1;
+                                  if (newTakenCount >= timesPerDay) {
+                                    await FirebaseFirestore.instance
+                                        .collection('patients')
+                                        .doc(uid)
+                                        .collection('medications')
+                                        .doc(docId)
+                                        .delete();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('$name: ${'all_doses_completed'.tr().isNotEmpty ? 'all_doses_completed'.tr() : 'اكتملت جميع جرعات اليوم بالكامل! 🎉'}')),
+                                    );
+                                  }
+                                  else {
+                                    final DateTime nextDoseTime = DateTime.now().add(Duration(hours: intervalHours));
 
-                                  await FirebaseFirestore.instance
-                                      .collection('patients')
-                                      .doc(uid)
-                                      .collection('medications')
-                                      .doc(docId)
-                                      .update({
-                                    'nextDoseAt': Timestamp.fromDate(nextDoseTime),
-                                  });
+                                    await FirebaseFirestore.instance
+                                        .collection('patients')
+                                        .doc(uid)
+                                        .collection('medications')
+                                        .doc(docId)
+                                        .update({
+                                      'takenCount': newTakenCount,
+                                      'nextDoseAt': Timestamp.fromDate(nextDoseTime),
+                                    });
+                                  }
                                 }
                                     : null,
                                 style: ElevatedButton.styleFrom(
@@ -618,13 +631,27 @@ class PatientDashboard extends StatelessWidget {
                                   foregroundColor: Colors.white,
                                   disabledBackgroundColor: Colors.grey[300],
                                   disabledForegroundColor: Colors.grey[600],
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                                 child: Text(
                                   'take'.tr().isNotEmpty ? 'take'.tr() : 'Take',
                                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                 ),
+                              ),
+                              const SizedBox(width: 4),
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                                onPressed: () async {
+                                  await FirebaseFirestore.instance
+                                      .collection('patients')
+                                      .doc(uid)
+                                      .collection('medications')
+                                      .doc(docId)
+                                      .delete();
+                                },
                               ),
                             ],
                           ),
@@ -640,6 +667,7 @@ class PatientDashboard extends StatelessWidget {
       ),
     );
   }
+
 
   void _showAddMedicationBottomSheet(BuildContext context, String patientId) {
     final nameController = TextEditingController();
@@ -842,7 +870,6 @@ class PatientDashboard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // زر اختيار الطبيب يفضل ثابت وموجود فوق دايماً
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
@@ -941,7 +968,7 @@ class PatientDashboard extends StatelessWidget {
                     );
                     return Stack(
                       children: [
-                        // الكارت الأساسي بتصميم أكبر وأوسع (تم تحديث الـ padding ليدعم الاتجاهات تلقائياً)
+
                         Container(
                           width: double.infinity,
                           margin: const EdgeInsets.only(bottom: 14),
@@ -959,7 +986,6 @@ class PatientDashboard extends StatelessWidget {
                           ),
                           child: Column(
                             children: [
-                              // الصف العلوي: يحتوي على الصورة والبيانات الشخصية
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
@@ -991,7 +1017,6 @@ class PatientDashboard extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 16),
-                              // الصف السفلي: يحتوي على الأزرار بشكل عرضي أنيق ومريح للمستخدم
                               Row(
                                 children: [
                                   Expanded(
@@ -1037,7 +1062,6 @@ class PatientDashboard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        // أيقونة الـ 3 نقاط المحدثة لتتحرك تلقائياً وتنعكس حسب لغة التطبيق
                         PositionedDirectional(
                           end: 8,
                           top: 8,
@@ -1195,7 +1219,6 @@ class PatientDashboard extends StatelessWidget {
                     }
 
                     if (snapshot.hasError) {
-                      // هذا السطر سيطبع لك السبب الحقيقي للخطأ في الـ Terminal / Console لمعرفته فوراً
                       print("Firestore Error: ${snapshot.error}");
                       return Center(
                         child: Text(

@@ -65,5 +65,21 @@
   "dash_emergency": "Emergency",
   "dash_chat": "Chat with\nPatient",
   "dash_ai": "AI Assistant",
-  "quick_actions": "Quick Actions"
+  "quick_actions": "Quick Actions",
+  "doctor_profile_title": "Doctor Profile",
+  "verified_doctor": "Verified Doctor",
+  "active_status": "Active",
+  "status_title": "Status",
+  "daily_schedule": "Daily",
+  "schedule_title": "Schedule",
+  "rating_title": "Rating",
+  "about_doctor": "About Doctor",
+  "about_doctor_sub": "Specialized medical professional dedicated to providing quality healthcare.",
+  "professional_info": "Professional Information",
+  "specialty": "Specialty",
+  "clinic_location": "Clinic Location",
+  "contact_info": "Contact Information",
+  "phone_number": "Phone Number",
+  "email_address": "Email Address",
+  "not_specified": "Not specified"
 }
