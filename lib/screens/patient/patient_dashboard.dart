@@ -1332,45 +1332,47 @@ class PatientDashboard extends StatelessWidget {
       stream: FirebaseFirestore.instance
           .collection('appointments')
           .where('patientId', isEqualTo: patientId)
+          .where('doctorId', isEqualTo: doctorId) // 🛠️ الفلترة السحرية لمنع التكرار
           .snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(height: 14);
+        }
+
         final docs = snapshot.data?.docs ?? [];
+
+        // إذا لم يكن هناك موعد محجوز مع هذا الدكتور بالتحديد
         if (docs.isEmpty) {
-          return Text(
-            'no_upcoming_appointment'.tr(),
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
+          return Row(
+            children: [
+              const Icon(Icons.calendar_month, size: 14, color: Colors.grey),
+              const SizedBox(width: 4),
+              Text(
+                'no_appointments'.tr().isNotEmpty ? 'no_appointments'.tr() : 'No appointments',
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ],
           );
         }
 
+        // جلب توقيت أحدث موعد مع هذا الدكتور بالتحديد
         final apptData = docs.first.data() as Map<String, dynamic>;
-        final timeStr = (apptData['time'] ?? apptData['date'] ?? 'Upcoming')
-            .toString();
+        final timeStr = (apptData['time'] ?? apptData['date'] ?? 'Upcoming').toString();
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Row(
           children: [
-            Row(
-              children: [
-                const Icon(Icons.calendar_today, size: 12, color: Colors.grey),
-                const SizedBox(width: 4),
-                Text(
-                  'next_appointment'.tr(),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
-            ),
-            timeStr.trApi(
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: kDark,
-              ),
+            const Icon(Icons.calendar_month, size: 14, color: kTeal),
+            const SizedBox(width: 4),
+            Text(
+              timeStr,
+              style: const TextStyle(color: kTeal, fontSize: 13, fontWeight: FontWeight.bold),
             ),
           ],
         );
       },
     );
   }
+
 
   Widget _quickActions(BuildContext context, String doctorId, String patientId,) {
     return Row(

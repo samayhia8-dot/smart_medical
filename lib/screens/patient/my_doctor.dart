@@ -1,3 +1,4 @@
+import 'dart:convert'; // استيراد حزمة فك التشفير للـ Base64 بنجاح
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,6 +11,17 @@ class MyDoctorScreen extends StatelessWidget {
   static const kTeal = Color(0xFF008B8B);
   static const kDark = Color(0xFF1F4E5F);
   static const kBg = Color(0xFFF4FBFB);
+
+  // دالة ذكية ومطابقة للداش بورد لقراءة الصور الشخصية للأطباء بنجاح (لوكل / Base64 / سحابية)
+  ImageProvider _parseAvatar(String imageUrl) {
+    if (imageUrl.startsWith('data:image')) {
+      final cleanBase64 = imageUrl.replaceFirst(RegExp(r'data:image/[^;]+;base64,'), '');
+      return MemoryImage(base64Decode(cleanBase64));
+    } else if (imageUrl.startsWith('http')) {
+      return NetworkImage(imageUrl);
+    }
+    return const AssetImage('assets/images/male_doctor.png');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +98,8 @@ class MyDoctorScreen extends StatelessWidget {
                             final experience = (doctorData['yearsExperience'] ?? '5+').toString();
                             final imgUrl = (doctorData['profileImageUrl'] ?? doctorData['imageUrl'] ?? doctorData['doctorImageUrl'] ?? '').toString();
 
-                            ImageProvider doctorPhoto = const AssetImage('assets/images/male_doctor.png');
-                            if (imgUrl.isNotEmpty && imgUrl.startsWith('http')) {
-                              doctorPhoto = NetworkImage(imgUrl);
-                            }
+                            // 🛠️ التعديل السحري: تمرير رابط الصورة للدالة التلقائية لتظهر فوراً!
+                            ImageProvider doctorPhoto = _parseAvatar(imgUrl);
 
                             return Column(
                               children: [

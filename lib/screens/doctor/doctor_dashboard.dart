@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:smart_medication_system/screens/Id.dart';
 import 'package:smart_medication_system/screens/chat_screen.dart';
 
@@ -236,69 +237,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     );
   }
 
-  // Widget _statsRow(String uid) {
-  //   return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-  //     stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
-  //     builder: (context, doctorSnap) {
-  //       final doctorData = doctorSnap.data?.data() ?? {};
-  //       final rating = (doctorData['rating'] ?? '4.8').toString();
-  //       final reviewsCount = (doctorData['reviewsCount'] ?? doctorData['reviews'] ?? '32').toString();
-  //
-  //       return StreamBuilder<QuerySnapshot>(
-  //         stream: FirebaseFirestore.instance
-  //             .collection('patients')
-  //             .where('doctorId', isEqualTo: uid)
-  //             .snapshots(),
-  //         builder: (context, patientSnap) {
-  //           final patientDocs = patientSnap.data?.docs ?? [];
-  //           final totalPatients = patientDocs.length;
-  //
-  //           return StreamBuilder<QuerySnapshot>(
-  //             stream: FirebaseFirestore.instance
-  //                 .collection('appointments')
-  //                 .where('doctorId', isEqualTo: uid)
-  //                 .snapshots(),
-  //             builder: (context, apptSnap) {
-  //               final apptDocs = apptSnap.data?.docs ?? [];
-  //               final totalAppts = apptDocs.length;
-  //
-  //               int upcomingCount = 0;
-  //               for (var doc in apptDocs) {
-  //                 final data = doc.data() as Map<String, dynamic>;
-  //                 final status = (data['status'] ?? '').toString();
-  //                 if (status != 'Completed' && status != 'Cancelled') {
-  //                   upcomingCount++;
-  //                 }
-  //               }
-  //
-  //               return Row(
-  //                 children: [
-  //                   _statCard(
-  //                       Icons.people_outline,
-  //                       'total_patients'.tr(),
-  //                       '$totalPatients',
-  //                       '$totalPatients registered'),
-  //                   const SizedBox(width: 8),
-  //                   _statCard(
-  //                       Icons.event_available,
-  //                       "todays_appointments".tr(),
-  //                       '$totalAppts',
-  //                       '$upcomingCount upcoming'),
-  //                   const SizedBox(width: 8),
-  //                   _statCard(
-  //                       Icons.star,
-  //                       'average_rating'.tr(),
-  //                       rating,
-  //                       '$reviewsCount reviews'),
-  //                 ],
-  //               );
-  //             },
-  //           );
-  //         },
-  //       );
-  //     },
-  //   );
-  // }
   Widget _statsRow(String uid) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
@@ -363,6 +301,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       },
     );
   }
+
+
   Widget _myPatientsCard(String uid) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -396,12 +336,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 .snapshots(),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()));
-              }
-
-              if (snapshot.hasError) {
-                print("DoctorPatient Connection Error: ${snapshot.error}");
-                return const SizedBox.shrink();
+                return const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator(color: kTeal)));
               }
 
               final connectionDocs = snapshot.data?.docs ?? [];
@@ -418,96 +353,113 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 );
               }
 
-              return ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: connectionDocs.length,
-                itemBuilder: (context, index) {
-                  final data = connectionDocs[index].data();
-                  final patientId = (data['pationtID'] ?? data['patientID'] ?? data['pationtId'] ?? '').toString();
+              return SizedBox(
+                height: 180,
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: connectionDocs.length,
+                  itemBuilder: (context, index) {
+                    final data = connectionDocs[index].data();
+                    final patientId = (data['pationtID'] ?? data['patientID'] ?? data['pationtId'] ?? '').toString().trim();
 
-                  if (patientId.isEmpty) return const SizedBox.shrink();
+                    if (patientId.isEmpty) return const SizedBox.shrink();
 
-                  return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                    stream: FirebaseFirestore.instance.collection('patients').doc(patientId).snapshots(),
-                    builder: (context, patientSnap) {
-                      if (patientSnap.hasError) {
-                        // طباعة الخطأ في الـ Terminal لو كانت المشكلة بسبب الصلاحيات Rules
-                        print("Firestore Patient Read Error: ${patientSnap.error}");
-                        return Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Text("Error loading #P-${patientId.substring(0, 4)}"),
-                        );
-                      }
+                    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance.collection('patients').doc(patientId).snapshots(),
+                      builder: (context, patientSnap) {
+                        if (patientSnap.connectionState == ConnectionState.waiting || !patientSnap.hasData || patientSnap.data?.data() == null) {
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(color: const Color(0xFFF4FAFA), borderRadius: BorderRadius.circular(14)),
+                            child: const Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: kTeal))),
+                          );
+                        }
 
-                      // أثناء التحميل أو إذا كانت البيانات فارغة مؤقتاً، نعرض كارد بهيكل رمادي لطيف بدل الاختفاء
-                      if (patientSnap.connectionState == ConnectionState.waiting || !patientSnap.hasData || patientSnap.data?.data() == null) {
+                        final patientData = patientSnap.data!.data()!;
+                        final patientName = (patientData['fullName'] ?? patientData['name'] ?? 'Patient').toString();
+                        final imgUrl = (patientData['profileImageUrl'] ?? patientData['imageUrl'] ?? '').toString();
+
+                        // تطبيق دالة الأفاتار اللوكل الذكية على صور المرضى هنا أيضاً
+                        final ImageProvider patientPhoto = _parseAvatar(imgUrl);
+
+                        final tagId = '#P-${patientId.substring(0, patientId.length > 5 ? 5 : patientId.length).toUpperCase()}';
+
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
+                          margin: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
                           padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: const Color(0xFFF4FAFA), borderRadius: BorderRadius.circular(14)),
-                          child: const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: kTeal))),
-                        );
-                      }
-
-                      final patientData = patientSnap.data!.data()!;
-                      final patientName = (patientData['fullName'] ?? patientData['name'] ?? 'Patient').toString();
-                      final imgUrl = (patientData['profileImageUrl'] ?? patientData['imageUrl'] ?? '').toString();
-                      final tagId = '#P-${patientId.substring(0, patientId.length > 5 ? 5 : patientId.length).toUpperCase()}';
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                            color: const Color(0xFFF4FAFA),
-                            borderRadius: BorderRadius.circular(14)),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 22,
-                              backgroundImage: imgUrl.isNotEmpty && imgUrl.startsWith('http')
-                                  ? NetworkImage(imgUrl) as ImageProvider
-                                  : const AssetImage('assets/images/Patient.png'),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    patientName,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, color: kBlue, fontSize: 15),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    tagId,
-                                    style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
-                                  ),
-                                ],
+                          decoration: BoxDecoration(
+                              color: const Color(0xFFF4FAFA),
+                              borderRadius: BorderRadius.circular(14)),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 22,
+                                backgroundColor: Colors.grey[200],
+                                backgroundImage: patientPhoto, // عرض الصورة المصلحة للمريض
                               ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => ChatScreen(
-                                      patientId: patientId,
-                                      doctorId: uid,
-                                      otherUserName: patientName,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      patientName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, color: kBlue, fontSize: 15),
                                     ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.chat_bubble_outline, color: kTeal, size: 22),
-                              tooltip: 'chat'.tr(),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          tagId,
+                                          style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        GestureDetector(
+                                          onTap: () {
+                                            Clipboard.setData(ClipboardData(text: patientId));
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('${'id_copied'.tr().isNotEmpty ? 'id_copied'.tr() : 'تم نسخ معرف المريض بنجاح!'} 📋'),
+                                                duration: const Duration(seconds: 2),
+                                                backgroundColor: kTeal,
+                                              ),
+                                            );
+                                          },
+                                          child: Icon(Icons.copy, size: 14, color: kTeal.withOpacity(0.7)),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => ChatScreen(
+                                        patientId: patientId,
+                                        doctorId: uid,
+                                        otherUserName: patientName,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.chat_bubble_outline, color: kTeal, size: 22),
+                                tooltip: 'chat'.tr(),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               );
             },
           ),
@@ -515,6 +467,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       ),
     );
   }
+
 
 
 
@@ -550,7 +503,10 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     );
   }
 
+
   Widget _appointmentsCard() {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -568,7 +524,31 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         fontWeight: FontWeight.bold,
                         color: kBlue)),
               ),
-              Text('view_all'.tr(), style: const TextStyle(color: kTeal, fontSize: 13)),
+              // زرار تفاعلي ذكي وأنيق يفتح قائمة إضافة موعد جديد
+              GestureDetector(
+                onTap: () {
+                  if (uid.isNotEmpty) {
+                    _showAddAppointmentBottomSheet(context, uid);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: kTeal.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.add, size: 14, color: kTeal),
+                      const SizedBox(width: 4),
+                      Text(
+                        'add'.tr().isNotEmpty ? 'add'.tr() : '+ Add',
+                        style: const TextStyle(color: kTeal, fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -577,6 +557,132 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       ),
     );
   }
+
+  void _showAddAppointmentBottomSheet(BuildContext context, String doctorId) {
+    final patientNameController = TextEditingController();
+    final patientIdController = TextEditingController();
+    final timeController = TextEditingController();
+    final typeController = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      backgroundColor: kBg,
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            top: 16,
+            left: 16,
+            right: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 50,
+                  height: 5,
+                  decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Add New Appointment',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kBlue),
+              ),
+              const SizedBox(height: 16),
+              // حقل اسم المريض
+              TextField(
+                controller: patientNameController,
+                decoration: InputDecoration(
+                  labelText: 'Patient Name',
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // حقل معرف المريض ID
+              TextField(
+                controller: patientIdController,
+                decoration: InputDecoration(
+                  labelText: 'Patient UID / ID',
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // حقل وقت وتاريخ الموعد
+              TextField(
+                controller: timeController,
+                decoration: InputDecoration(
+                  labelText: 'Time & Date (e.g., 10:30 PM, 14 Dec)',
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // حقل نوع الكشف (استشارة، كشف جديد)
+              TextField(
+                controller: typeController,
+                decoration: InputDecoration(
+                  labelText: 'Appointment Type (e.g., Consultation)',
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 20),
+              // زر حفظ الموعد في الفايربيز
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final pName = patientNameController.text.trim();
+                    final pId = patientIdController.text.trim();
+                    final apptTime = timeController.text.trim();
+                    final apptType = typeController.text.trim();
+
+                    if (pName.isEmpty || apptTime.isEmpty) return;
+
+                    Navigator.pop(context); // إغلاق القائمة السفلية
+
+                    // حفظ بيانات الموعد الجديد مباشرة في كولكشن المواعيد العام للتطبيق
+                    await FirebaseFirestore.instance
+                        .collection('appointments')
+                        .add({
+                      'doctorId': doctorId,
+                      'patientId': pId,
+                      'patientName': pName,
+                      'time': apptTime,
+                      'type': apptType,
+                      'status': 'Confirmed', // الموعد مؤكد تلقائياً طالما أضافه الدكتور بنفسه
+                      'createdAt': FieldValue.serverTimestamp(),
+                    });
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kTeal,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Save Appointment', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
 
   Widget _appointmentsList() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -597,13 +703,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Padding(
             padding: EdgeInsets.all(16),
-            child: CircularProgressIndicator(),
-          );
-        }
-        if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text('something_went_wrong'.tr()),
+            child: Center(child: CircularProgressIndicator(color: kTeal)),
           );
         }
 
@@ -616,75 +716,150 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           );
         }
 
-        return ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: docs.length,
-          itemBuilder: (context, index) {
-            final data = docs[index].data() as Map<String, dynamic>;
-            return _appointmentRow(data);
-          },
+        // الترتيب اليدوي السريع من الأحدث للأقدم
+        var sortedDocs = List.from(docs);
+        sortedDocs.sort((a, b) {
+          final dataA = a.data() as Map<String, dynamic>;
+          final dataB = b.data() as Map<String, dynamic>;
+          final t1 = dataA['createdAt'] as Timestamp?;
+          final t2 = dataB['createdAt'] as Timestamp?;
+          if (t1 == null) return 1;
+          if (t2 == null) return -1;
+          return t2.compareTo(t1);
+        });
+
+        // 🛠️ تحديد ارتفاع ثابت ومحكوم عشان المواعيد تعمل سكرول جوة الكارت نفسه ↕️
+        return SizedBox(
+          height: 180,
+          child: ListView.builder(
+            shrinkWrap: true,
+            physics: const BouncingScrollPhysics(), // سكرول داخلي ناعم ومطاطي
+            itemCount: sortedDocs.length,
+            itemBuilder: (context, index) {
+              final data = sortedDocs[index].data() as Map<String, dynamic>;
+              return _appointmentRow(data);
+            },
+          ),
         );
       },
     );
   }
 
+
+
   Widget _appointmentRow(Map<String, dynamic> a) {
-    final status = (a['status'] ?? '').toString();
-    final statusColor = status == 'Confirmed' ? Colors.green : Colors.orange;
-    final name = (a['patientName'] ?? a['name'] ?? '').toString();
+    final status = (a['status'] ?? 'Confirmed').toString();
     final patientId = (a['patientId'] ?? a['id'] ?? '').toString();
     final time = (a['time'] ?? '').toString();
-    final type = (a['type'] ?? '').toString();
+    final type = (a['type'] ?? 'Consultation').toString();
+    final savedName = (a['patientName'] ?? a['name'] ?? 'Patient').toString();
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-          color: const Color(0xFFF4FAFA),
-          borderRadius: BorderRadius.circular(14)),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 20,
-            backgroundImage: AssetImage('assets/images/Patient.png'),
+    Color statusColor = Colors.green;
+    if (status == 'Cancelled') {
+      statusColor = Colors.redAccent;
+    } else if (status == 'Pending') {
+      statusColor = Colors.orange;
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('patients').doc(patientId).snapshots(),
+      builder: (context, patientSnap) {
+        final patientData = patientSnap.data?.data() ?? {};
+        final patientName = (patientData['fullName'] ?? patientData['name'] ?? savedName).toString();
+        final imgUrl = (patientData['profileImageUrl'] ?? patientData['imageUrl'] ?? '').toString();
+
+        // استخدام دالة البارسينج المعتمدة عندك لقراءة صورة المريض بالشكل الصحيح
+        final ImageProvider patientPhoto = _parseAvatar(imgUrl);
+
+        final tagId = patientId.isNotEmpty && patientId.length > 5
+            ? '#P-${patientId.substring(0, 5).toUpperCase()}'
+            : '#P-NEW';
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10, left: 2, right: 2),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4FAFA),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: kTeal.withOpacity(0.05)),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                name.trApi(
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, color: kBlue)),
-                Text('${'patient_id_prefix'.tr()}: $patientId',
-                    style: const TextStyle(fontSize: 10, color: Colors.grey)),
-              ],
-            ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: Colors.grey[200],
+                backgroundImage: patientPhoto, // عرض الصورة المصلحة للمريض
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      patientName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: kBlue, fontSize: 15),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          tagId,
+                          style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(width: 3, height: 3, decoration: const BoxDecoration(color: Colors.grey, shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            time,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kTeal),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    type,
+                    style: const TextStyle(fontSize: 11, color: kBlue, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      status.tr().isNotEmpty ? status.tr() : status,
+                      style: TextStyle(fontSize: 10, color: statusColor, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+            ],
           ),
-          Text(time,
-              style: const TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.bold, color: kBlue)),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 2,
-            child: type.trApi(
-                style: const TextStyle(fontSize: 10, color: kBlue)),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(20)),
-            child: status.trApi(
-                style: TextStyle(fontSize: 11, color: statusColor)),
-          ),
-          const Icon(Icons.chevron_right, size: 18, color: kTeal),
-        ],
-      ),
+        );
+      },
     );
   }
+
+
+
+
 
   Widget _quickActionsCard() {
     return Container(
