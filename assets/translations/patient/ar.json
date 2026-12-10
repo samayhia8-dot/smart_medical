@@ -99,5 +99,16 @@
   "weight_label": "الوزن (كجم)",
   "chronic_conditions_label": "الأمراض المزمنة",
   "address_label": "العنوان",
-  "last_checkup_label": "تاريخ آخر فحص"
+  "last_checkup_label": "تاريخ آخر فحص",
+  "choose_doctor": "إضافة طبيب",
+  "tap_to_add": "اضغط للإضافة",
+  "scheduled": "مجدولة",
+  "none_yet": "لا توجد بعد",
+  "add_btn": "+ إضافة",
+  "dose_time_arrived": "حان موعد الجرعة",
+  "not_taken_yet": "لم يؤخذ",
+  "taken_status": "تم الأخذ",
+  "hours": "ساعات",
+  "minutes": "دقيقة",
+  "are_you_sure_delete_doctor": "هل أنت متأكد من حذف الطبيب؟"
 }

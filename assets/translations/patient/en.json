@@ -99,5 +99,16 @@
   "weight_label": "Weight (kg)",
   "chronic_conditions_label": "Chronic Conditions",
   "address_label": "Address",
-  "last_checkup_label": "Last Checkup Date"
+  "last_checkup_label": "Last Checkup Date",
+  "choose_doctor": "Add Doctor",
+  "tap_to_add": "Tap to add",
+  "scheduled": "Scheduled",
+  "none_yet": "None yet",
+  "add_btn": "+ Add",
+  "dose_time_arrived": "Dose time has arrived",
+  "not_taken_yet": "Not taken yet",
+  "taken_status": "Taken",
+  "hours": "hours",
+  "minutes": "minutes",
+  "are_you_sure_delete_doctor": "are you sure delete doctor ?"
 }

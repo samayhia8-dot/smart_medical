@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
-
-const kTeal = Color(0xFF008B8B);
-const kDark = Color(0xFF1F4E5F);
-const kBg = Color(0xFFF4FBFB);
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../chat_screen.dart';
+import 'patient_translator.dart';
 
 class MyDoctorScreen extends StatelessWidget {
   const MyDoctorScreen({super.key});
 
+  static const kTeal = Color(0xFF008B8B);
+  static const kDark = Color(0xFF1F4E5F);
+  static const kBg = Color(0xFFF4FBFB);
+
   @override
   Widget build(BuildContext context) {
+    final patientUid = FirebaseAuth.instance.currentUser?.uid;
+
+    if (patientUid == null) {
+      return Scaffold(
+        backgroundColor: kBg,
+        body: Center(child: Text('please_login'.tr())),
+      );
+    }
+
     return Scaffold(
-      backgroundColor:kTeal, 
+      backgroundColor: kTeal,
       body: SafeArea(
         child: Column(
           children: [
@@ -23,30 +37,89 @@ class MyDoctorScreen extends StatelessWidget {
                   borderRadius:
                       BorderRadius.vertical(top: Radius.circular(28)),
                 ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      _doctorHeader(),
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _title(Icons.local_hospital_outlined, 'Clinic Information'),
-                            _clinicCard(),
-                            const SizedBox(height: 20),
-                            _title(Icons.monitor_heart_outlined, 'Specialty & Experience'),
-                            _specialtyCard(),
-                            const SizedBox(height: 20),
-                            _title(Icons.calendar_month, 'Next Appointment'),
-                            _appointmentCard(),
-                            const SizedBox(height: 16),
-                            _supportCard(),
-                          ],
+                child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('patients')
+                      .doc(patientUid)
+                      .snapshots(),
+                  builder: (context, patientSnap) {
+                    final patientData = patientSnap.data?.data() ?? {};
+                    final doctorId = (patientData['doctorId'] ?? '').toString().trim();
+
+                    if (doctorId.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24.0),
+                          child: Text(
+                            'no_doctor_assigned'.tr(),
+                            style: const TextStyle(fontSize: 16, color: Colors.grey),
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      );
+                    }
+
+                    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      future: FirebaseFirestore.instance
+                          .collection('doctors')
+                          .doc(doctorId)
+                          .get(),
+                      builder: (context, doctorSnap) {
+                        if (doctorSnap.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator(color: kTeal));
+                        }
+
+                        // Fallback gracefully if doctor document doesn't exist yet in doctors collection
+                        final doctorData = (doctorSnap.hasData && doctorSnap.data!.exists)
+                            ? (doctorSnap.data!.data() ?? {})
+                            : {
+                                'fullName': 'Specialist Doctor',
+                                'specialization': 'General Practitioner',
+                                'clinicAddress': 'Main Medical Center',
+                                'phoneNumber': '',
+                                'yearsExperience': '5+',
+                              };
+
+                        final name = (doctorData['fullName'] ?? 'Doctor').toString();
+                        final specialty = (doctorData['specialization'] ?? 'Specialist').toString();
+                        final address = (doctorData['clinicAddress'] ?? 'Clinic').toString();
+                        final phone = (doctorData['phoneNumber'] ?? doctorData['phone'] ?? '').toString();
+                        final experience = (doctorData['yearsExperience'] ?? '5+ years').toString();
+                        final imgUrl = (doctorData['profileImageUrl'] ?? doctorData['imageUrl'] ?? '').toString();
+
+                        ImageProvider doctorPhoto = const AssetImage('assets/images/male_doctor.png');
+                        if (imgUrl.isNotEmpty && imgUrl.startsWith('http')) {
+                          doctorPhoto = NetworkImage(imgUrl);
+                        }
+
+                        return SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              _doctorHeader(context, patientUid, doctorId, name, specialty, phone, doctorPhoto),
+                              Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _title(Icons.local_hospital_outlined, 'Clinic Information'),
+                                    _clinicCard(name, specialty, address, phone),
+                                    const SizedBox(height: 20),
+                                    _title(Icons.monitor_heart_outlined, 'Specialty & Experience'),
+                                    _specialtyCard(specialty, experience),
+                                    const SizedBox(height: 20),
+                                    _title(Icons.calendar_month, 'Next Appointment'),
+                                    _appointmentCard(patientUid, doctorId),
+                                    const SizedBox(height: 16),
+                                    _supportCard(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
             ),
@@ -68,24 +141,31 @@ class MyDoctorScreen extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text('My Doctor',
-                    style: TextStyle(
+              children: [
+                Text('your_doctor'.tr(),
+                    style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
                         fontWeight: FontWeight.bold)),
-                Text('Your health is in good hands',
+                const Text('Your health is in good hands',
                     style: TextStyle(color: Colors.white70, fontSize: 12)),
               ],
             ),
           ),
-          const Icon(Icons.more_vert, color: Colors.white),
         ],
       ),
     );
   }
 
-  Widget _doctorHeader() {
+  Widget _doctorHeader(
+      BuildContext context,
+      String patientUid,
+      String doctorId,
+      String name,
+      String specialty,
+      String phone,
+      ImageProvider photo,
+      ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: const BoxDecoration(
@@ -100,41 +180,26 @@ class MyDoctorScreen extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
-                children: [
-                  const CircleAvatar(
-                    radius: 48,
-                    backgroundColor: Colors.white,
-                    child: CircleAvatar(
-                      radius: 44,
-                      backgroundImage:
-                          AssetImage('assets/images/female_doctor.png'),
-                    ),
-                  ),
-                  const Positioned(
-                    right: 4,
-                    bottom: 4,
-                    child: CircleAvatar(
-                      radius: 9,
-                      backgroundColor: Colors.white,
-                      child: CircleAvatar(
-                          radius: 6, backgroundColor:Colors.green),
-                    ),
-                  ),
-                ],
+              CircleAvatar(
+                radius: 48,
+                backgroundColor: Colors.white,
+                child: CircleAvatar(
+                  radius: 44,
+                  backgroundImage: photo,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Dr. Sarah Ahmed',
-                        style: TextStyle(
+                    Text('Dr. $name',
+                        style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                             color: kDark)),
-                    const Text('Cardiologist',
-                        style: TextStyle(fontSize: 16, color: Colors.grey)),
+                    Text(specialty,
+                        style: const TextStyle(fontSize: 16, color: Colors.grey)),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -145,20 +210,24 @@ class MyDoctorScreen extends StatelessWidget {
                       child: const Text('Specialist',
                           style: TextStyle(color: kTeal, fontSize: 12)),
                     ),
-                    const SizedBox(height: 6),
-                    const Text('Better heart. A healthier tomorrow.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ),
             ],
           ),
-          //const SizedBox(height: 16),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () async {
+                    if (phone.isNotEmpty) {
+                      final uri = Uri(scheme: 'tel', path: phone);
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(uri);
+                      }
+                    }
+                  },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: kTeal,
                     backgroundColor: Colors.white,
@@ -174,9 +243,20 @@ class MyDoctorScreen extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () {},
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ChatScreen(
+                          patientId: patientUid,
+                          doctorId: doctorId,
+                          otherUserName: 'Dr. $name',
+                        ),
+                      ),
+                    );
+                  },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:kTeal,
+                    backgroundColor: kTeal,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -216,7 +296,7 @@ class MyDoctorScreen extends StatelessWidget {
     );
   }
 
-  Widget _clinicCard() {
+  Widget _clinicCard(String name, String specialty, String address, String phone) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: _cardStyle(),
@@ -225,33 +305,33 @@ class MyDoctorScreen extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text('Al-Nour Medical Center',
-                    style: TextStyle(
+              children: [
+                Text(name,
+                    style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                         color: kDark)),
-                SizedBox(height: 4),
-                Text('Cardiology Department',
-                    style: TextStyle(color: Colors.grey)),
-                SizedBox(height: 10),
+                const SizedBox(height: 4),
+                Text(specialty,
+                    style: const TextStyle(color: Colors.grey)),
+                const SizedBox(height: 10),
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined, size: 18, color: Colors.grey),
-                    SizedBox(width: 6),
+                    const Icon(Icons.location_on_outlined, size: 18, color: Colors.grey),
+                    const SizedBox(width: 6),
                     Expanded(
-                      child: Text('123 Medical Street, Cairo, Egypt',
-                          style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      child: Text(address.isNotEmpty ? address : '123 Medical Street',
+                          style: const TextStyle(fontSize: 12, color: Colors.grey)),
                     ),
                   ],
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.phone, size: 18, color: Colors.grey),
-                    SizedBox(width: 6),
-                    Text('+20 2 2345 6789',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    const Icon(Icons.phone, size: 18, color: Colors.grey),
+                    const SizedBox(width: 6),
+                    Text(phone.isNotEmpty ? phone : '+20 2 2345 6789',
+                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ],
@@ -268,24 +348,24 @@ class MyDoctorScreen extends StatelessWidget {
     );
   }
 
-  Widget _specialtyCard() {
+  Widget _specialtyCard(String specialty, String experience) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: _cardStyle(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Cardiology',
-              style: TextStyle(
+          Text(specialty,
+              style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.bold, color: kDark)),
           const SizedBox(height: 4),
-          const Text('Heart health • Hypertension • ECG • Cardiac Care',
+          const Text('Professional medical care & consultation',
               style: TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 16),
           Row(
             children: [
-              _info(Icons.school, 'Experience', '10+ years'),
-              _info(Icons.edit_note, 'Education', 'M.D. - Cairo University'),
+              _info(Icons.school, 'Experience', '$experience years'),
+              _info(Icons.edit_note, 'Education', 'Specialist Degree'),
               _info(Icons.language, 'Languages', 'Arabic • English'),
             ],
           ),
@@ -323,40 +403,56 @@ class MyDoctorScreen extends StatelessWidget {
     );
   }
 
-  Widget _appointmentCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-          color: const Color(0xFFE9F6F5),
-          borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 22,
-            backgroundColor: Color(0xFFD5EEEC),
-            child: Icon(Icons.event, color: kTeal),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text('Tue, Oct 14, 2025',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: kDark)),
-                Text('10:00 AM', style: TextStyle(color: Colors.grey)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+  Widget _appointmentCard(String patientUid, String doctorId) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('appointments')
+          .where('patientId', isEqualTo: patientUid)
+          .where('doctorId', isEqualTo: doctorId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        if (docs.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-                color: const Color(0xFFCDEEDD),
-                borderRadius: BorderRadius.circular(20)),
-            child: const Text('In 2 days',
-                style: TextStyle(color: Colors.green, fontSize: 12)),
+                color: const Color(0xFFE9F6F5),
+                borderRadius: BorderRadius.circular(16)),
+            child: const Text('No upcoming appointments',
+                style: TextStyle(color: Colors.grey, fontSize: 13)),
+          );
+        }
+
+        final apptData = docs.first.data() as Map<String, dynamic>;
+        final timeStr = (apptData['time'] ?? apptData['date'] ?? 'Upcoming').toString();
+
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+              color: const Color(0xFFE9F6F5),
+              borderRadius: BorderRadius.circular(16)),
+          child: Row(
+            children: [
+              const CircleAvatar(
+                radius: 22,
+                backgroundColor: Color(0xFFD5EEEC),
+                child: Icon(Icons.event, color: kTeal),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(timeStr,
+                        style: const TextStyle(fontWeight: FontWeight.w600, color: kDark)),
+                    const Text('Scheduled Appointment', style: TextStyle(color: Colors.grey)),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

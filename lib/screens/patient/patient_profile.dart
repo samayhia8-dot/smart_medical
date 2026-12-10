@@ -226,19 +226,21 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             ),
             const Divider(height: 24),
             Expanded(
-              child: ListView(
-                children: [
-                  _buildTextField(nameController, 'full_name'.tr(), Icons.person),
-                  _buildTextField(phoneController, 'phone_number'.tr(), Icons.phone),
-                  _buildTextField(dobController, 'date_of_birth'.tr(), Icons.calendar_today),
-                  _buildTextField(genderController, 'gender'.tr(), Icons.wc),
-                  _buildTextField(bloodController, 'blood_type'.tr(), Icons.water_drop),
-                  _buildTextField(heightController, 'height'.tr(), Icons.height),
-                  _buildTextField(weightController, 'weight'.tr(), Icons.monitor_weight),
-                  _buildTextField(chronicController, 'chronic_conditions'.tr(), Icons.medical_services),
-                  _buildTextField(addressController, 'address'.tr(), Icons.location_on),
-                  _buildTextField(checkupController, 'last_checkup'.tr(), Icons.event_available),
-                ],
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _buildTextField(nameController, 'full_name'.tr(), Icons.person),
+                    _buildTextField(phoneController, 'phone_number'.tr(), Icons.phone),
+                    _buildTextField(dobController, 'date_of_birth'.tr(), Icons.calendar_today),
+                    _buildTextField(genderController, 'gender'.tr(), Icons.wc),
+                    _buildTextField(bloodController, 'blood_type'.tr(), Icons.water_drop),
+                    _buildTextField(heightController, 'height'.tr(), Icons.height),
+                    _buildTextField(weightController, 'weight'.tr(), Icons.monitor_weight),
+                    _buildTextField(chronicController, 'chronic_conditions'.tr(), Icons.medical_services),
+                    _buildTextField(addressController, 'address'.tr(), Icons.location_on),
+                    _buildTextField(checkupController, 'last_checkup'.tr(), Icons.event_available),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),

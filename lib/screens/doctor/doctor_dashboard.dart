@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:smart_medication_system/screens/Id.dart';
+import 'package:smart_medication_system/screens/chat_screen.dart';
 
 import 'doctor_translator.dart';
 
@@ -36,20 +38,46 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
+          // child: Column(
+          //   children: [
+          //     _header(),
+          //     const SizedBox(height: 12),
+          //     const UserIdWidget(
+          //       collectionName: 'doctors',
+          //     ),
+          //     _welcomeCard(),
+          //     const SizedBox(height: 12),
+          //     if (uid.isNotEmpty) _statsRow(uid),
+          //     const SizedBox(height: 14),
+          //     _appointmentsCard(),
+          //     const SizedBox(height: 14),
+          //     _quickActionsCard(),
+          //     const SizedBox(height: 14),
+          //   ],
+          // ),
           child: Column(
             children: [
               _header(),
               const SizedBox(height: 12),
+              const UserIdWidget(
+                collectionName: 'doctors',
+              ),
               _welcomeCard(),
               const SizedBox(height: 12),
               if (uid.isNotEmpty) _statsRow(uid),
               const SizedBox(height: 14),
               _appointmentsCard(),
+              const SizedBox(height: 14), // مسافة فاصلة أنيقة
+
+              // ----------------- استدعاء قائمة مرضاي هنا -----------------
+              if (uid.isNotEmpty) _myPatientsCard(uid),
+
               const SizedBox(height: 14),
               _quickActionsCard(),
               const SizedBox(height: 14),
             ],
           ),
+
         ),
       ),
     );
@@ -137,6 +165,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         final imageUrl = (data['imageUrl'] ?? data['profileImageUrl'] ?? '').toString();
         final photo = _parseAvatar(imageUrl);
 
+
+
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -155,9 +185,18 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('good_morning'.tr(),
-                        style: const TextStyle(color: Colors.white, fontSize: 14)),
-                    const SizedBox(height: 4),
+
+                       Row(
+                        children: [
+                          // Text(''.tr(),
+                          //     style: const TextStyle(color: Colors.white, fontSize: 14)),
+                          //
+                          // SizedBox(width: 200,),
+                          // IconButton(onPressed: (){}, icon: Icon(Icons.share,size: 25,color: Colors.white,),)
+                        ],
+                      ),
+
+                     SizedBox(height: 4),
                     'Dr. $name'.trApi(
                         style: const TextStyle(
                             color: Colors.white,
@@ -197,6 +236,69 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     );
   }
 
+  // Widget _statsRow(String uid) {
+  //   return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+  //     stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
+  //     builder: (context, doctorSnap) {
+  //       final doctorData = doctorSnap.data?.data() ?? {};
+  //       final rating = (doctorData['rating'] ?? '4.8').toString();
+  //       final reviewsCount = (doctorData['reviewsCount'] ?? doctorData['reviews'] ?? '32').toString();
+  //
+  //       return StreamBuilder<QuerySnapshot>(
+  //         stream: FirebaseFirestore.instance
+  //             .collection('patients')
+  //             .where('doctorId', isEqualTo: uid)
+  //             .snapshots(),
+  //         builder: (context, patientSnap) {
+  //           final patientDocs = patientSnap.data?.docs ?? [];
+  //           final totalPatients = patientDocs.length;
+  //
+  //           return StreamBuilder<QuerySnapshot>(
+  //             stream: FirebaseFirestore.instance
+  //                 .collection('appointments')
+  //                 .where('doctorId', isEqualTo: uid)
+  //                 .snapshots(),
+  //             builder: (context, apptSnap) {
+  //               final apptDocs = apptSnap.data?.docs ?? [];
+  //               final totalAppts = apptDocs.length;
+  //
+  //               int upcomingCount = 0;
+  //               for (var doc in apptDocs) {
+  //                 final data = doc.data() as Map<String, dynamic>;
+  //                 final status = (data['status'] ?? '').toString();
+  //                 if (status != 'Completed' && status != 'Cancelled') {
+  //                   upcomingCount++;
+  //                 }
+  //               }
+  //
+  //               return Row(
+  //                 children: [
+  //                   _statCard(
+  //                       Icons.people_outline,
+  //                       'total_patients'.tr(),
+  //                       '$totalPatients',
+  //                       '$totalPatients registered'),
+  //                   const SizedBox(width: 8),
+  //                   _statCard(
+  //                       Icons.event_available,
+  //                       "todays_appointments".tr(),
+  //                       '$totalAppts',
+  //                       '$upcomingCount upcoming'),
+  //                   const SizedBox(width: 8),
+  //                   _statCard(
+  //                       Icons.star,
+  //                       'average_rating'.tr(),
+  //                       rating,
+  //                       '$reviewsCount reviews'),
+  //                 ],
+  //               );
+  //             },
+  //           );
+  //         },
+  //       );
+  //     },
+  //   );
+  // }
   Widget _statsRow(String uid) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('doctors').doc(uid).snapshots(),
@@ -205,10 +307,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         final rating = (doctorData['rating'] ?? '4.8').toString();
         final reviewsCount = (doctorData['reviewsCount'] ?? doctorData['reviews'] ?? '32').toString();
 
+        // فحص كولكشن الارتباط الفعلي لمعرفة عدد المرضى الحقيقيين المرتبطين بهذا الطبيب حالياً
         return StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
-              .collection('patients')
-              .where('doctorId', isEqualTo: uid)
+              .collection('doctor_pationet')
+              .where('doctirID', isEqualTo: uid)
               .snapshots(),
           builder: (context, patientSnap) {
             final patientDocs = patientSnap.data?.docs ?? [];
@@ -238,19 +341,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         Icons.people_outline,
                         'total_patients'.tr(),
                         '$totalPatients',
-                        '$totalPatients registered'),
+                        '$totalPatients ${'registered'.tr()}'),
                     const SizedBox(width: 8),
                     _statCard(
                         Icons.event_available,
                         "todays_appointments".tr(),
                         '$totalAppts',
-                        '$upcomingCount upcoming'),
+                        '$upcomingCount ${'upcoming'.tr()}'),
                     const SizedBox(width: 8),
                     _statCard(
                         Icons.star,
                         'average_rating'.tr(),
                         rating,
-                        '$reviewsCount reviews'),
+                        '$reviewsCount ${'reviews'.tr()}'),
                   ],
                 );
               },
@@ -260,6 +363,162 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       },
     );
   }
+  Widget _myPatientsCard(String uid) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: 14),
+      decoration: BoxDecoration(
+          color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.people_alt_outlined, color: kTeal),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'my_patients'.tr(),
+                  style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: kBlue),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('doctor_pationet')
+                .where('doctirID', isEqualTo: uid)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: Padding(padding: EdgeInsets.all(16.0), child: CircularProgressIndicator()));
+              }
+
+              if (snapshot.hasError) {
+                print("DoctorPatient Connection Error: ${snapshot.error}");
+                return const SizedBox.shrink();
+              }
+
+              final connectionDocs = snapshot.data?.docs ?? [];
+
+              if (connectionDocs.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Center(
+                    child: Text(
+                      'no_patients_yet'.tr(),
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: connectionDocs.length,
+                itemBuilder: (context, index) {
+                  final data = connectionDocs[index].data();
+                  final patientId = (data['pationtID'] ?? data['patientID'] ?? data['pationtId'] ?? '').toString();
+
+                  if (patientId.isEmpty) return const SizedBox.shrink();
+
+                  return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    stream: FirebaseFirestore.instance.collection('patients').doc(patientId).snapshots(),
+                    builder: (context, patientSnap) {
+                      if (patientSnap.hasError) {
+                        // طباعة الخطأ في الـ Terminal لو كانت المشكلة بسبب الصلاحيات Rules
+                        print("Firestore Patient Read Error: ${patientSnap.error}");
+                        return Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Text("Error loading #P-${patientId.substring(0, 4)}"),
+                        );
+                      }
+
+                      // أثناء التحميل أو إذا كانت البيانات فارغة مؤقتاً، نعرض كارد بهيكل رمادي لطيف بدل الاختفاء
+                      if (patientSnap.connectionState == ConnectionState.waiting || !patientSnap.hasData || patientSnap.data?.data() == null) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: const Color(0xFFF4FAFA), borderRadius: BorderRadius.circular(14)),
+                          child: const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: kTeal))),
+                        );
+                      }
+
+                      final patientData = patientSnap.data!.data()!;
+                      final patientName = (patientData['fullName'] ?? patientData['name'] ?? 'Patient').toString();
+                      final imgUrl = (patientData['profileImageUrl'] ?? patientData['imageUrl'] ?? '').toString();
+                      final tagId = '#P-${patientId.substring(0, patientId.length > 5 ? 5 : patientId.length).toUpperCase()}';
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFF4FAFA),
+                            borderRadius: BorderRadius.circular(14)),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundImage: imgUrl.isNotEmpty && imgUrl.startsWith('http')
+                                  ? NetworkImage(imgUrl) as ImageProvider
+                                  : const AssetImage('assets/images/Patient.png'),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    patientName,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, color: kBlue, fontSize: 15),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tagId,
+                                    style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => ChatScreen(
+                                      patientId: patientId,
+                                      doctorId: uid,
+                                      otherUserName: patientName,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.chat_bubble_outline, color: kTeal, size: 22),
+                              tooltip: 'chat'.tr(),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+
+
+
 
   Widget _statCard(IconData icon, String title, String number, String sub) {
     return Expanded(
@@ -312,7 +571,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               Text('view_all'.tr(), style: const TextStyle(color: kTeal, fontSize: 13)),
             ],
           ),
-          const SizedBox(height: 10), 
+          const SizedBox(height: 10),
           _appointmentsList(),
         ],
       ),

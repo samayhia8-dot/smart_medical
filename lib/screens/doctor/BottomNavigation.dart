@@ -69,7 +69,7 @@ class _MainScreenState extends State<MainScreen> {
                   onTap: (index) => setState(() => _currentIndex = index),
                   items: [
                     BottomNavigationBarItem(icon: const Icon(Icons.home), label: 'home'.tr()),
-                    BottomNavigationBarItem(icon: const Icon(Icons.event_available), label: 'patients'.tr()),
+                    BottomNavigationBarItem(icon: const Icon(Icons.event_available), label: 'connection'.tr()),
                     BottomNavigationBarItem(icon: const Icon(Icons.person_outline), label: 'profile'.tr()),
                     BottomNavigationBarItem(icon: const Icon(Icons.settings), label: 'settings'.tr()),
                   ],
