@@ -134,22 +134,37 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Text(
-                        fullName.isEmpty ? 'profile'.tr() : 'Dr. $fullName',
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF073B7A),
-                        ),
-                      ),
+                      fullName.isEmpty
+                          ? Text(
+                              'profile'.tr(),
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF073B7A),
+                              ),
+                            )
+                          : ('Dr. $fullName').trApi(
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF073B7A),
+                              ),
+                            ),
                       const SizedBox(height: 6),
-                      Text(
-                        specialization.isEmpty ? 'not_specified'.tr() : specialization,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: Color(0xFF073B7A),
-                        ),
-                      ),
+                      specialization.isEmpty
+                          ? Text(
+                              'not_specified'.tr(),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Color(0xFF073B7A),
+                              ),
+                            )
+                          : specialization.trApi(
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Color(0xFF073B7A),
+                              ),
+                            ),
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -301,16 +316,22 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            fullName.isNotEmpty
-                                ? 'Dr. $fullName - $specialization. ${'about_doctor_sub'.tr()}'
-                                : 'about_doctor_sub'.tr(),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF073B7A),
-                              height: 1.5,
-                            ),
-                          ),
+                          fullName.isEmpty
+                              ? Text(
+                                  'about_doctor_sub'.tr(),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF078F95),
+                                    height: 1.5,
+                                  ),
+                                )
+                              : ('Dr. $fullName - $specialization. ' + 'about_doctor_sub'.tr()).trApi(
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF073B7A),
+                                    height: 1.5,
+                                  ),
+                                ),
                         ],
                       ),
                     ),
@@ -370,13 +391,20 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                             ),
                           ),
                         ),
-                        Text(
-                          specialization.isEmpty ? 'not_specified'.tr() : specialization,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF073B7A),
-                          ),
-                        ),
+                        specialization.isEmpty
+                            ? Text(
+                                'not_specified'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF073B7A),
+                                ),
+                              )
+                            : specialization.trApi(
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF073B7A),
+                                ),
+                              ),
                       ],
                     ),
                     const Divider(height: 16, color: Color(0xFFE8F0F3)),
@@ -397,13 +425,20 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                             ),
                           ),
                         ),
-                        Text(
-                          clinicAddress.isEmpty ? 'not_specified'.tr() : clinicAddress,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF073B7A),
-                          ),
-                        ),
+                        clinicAddress.isEmpty
+                            ? Text(
+                                'not_specified'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF073B7A),
+                                ),
+                              )
+                            : clinicAddress.trApi(
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF073B7A),
+                                ),
+                              ),
                       ],
                     ),
                   ],
