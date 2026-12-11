@@ -110,7 +110,18 @@
   "taken_status": "تم الأخذ",
   "hours": "ساعات",
   "minutes": "دقيقة",
-  "are_you_sure_delete_doctor": "هل أنت متأكد من حذف الطبيب؟",
-  "confirm_delete": "تأكيد الحذف"
-
+  "your_health_safe": "صحتك في أيدٍ أمينة",
+  "call": "اتصال",
+  "specialist": "أخصائي",
+  "clinic_info": "معلومات العيادة",
+  "specialty_experience": "التخصص والخبرة",
+  "pro_medical_care": "رعاية طبية احترافية واستشارات متخصصة",
+  "experience": "الخبرة",
+  "education": "التعليم",
+  "languages": "اللغات",
+  "specialist_degree": "درجة الاختصاص",
+  "arabic_english": "العربية • الإنجليزية",
+  "scheduled_appointment": "موعد مجدول",
+  "doctor_support_msg": "طبيبك هنا لدعم رحلتك الصحية.\nلا تتردد في التواصل لأي استفسار أو مخاوف.",
+  "appointment_time": "موعد الحجز:"
 }

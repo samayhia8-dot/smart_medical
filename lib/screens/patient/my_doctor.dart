@@ -98,6 +98,7 @@ class MyDoctorScreen extends StatelessWidget {
                             final experience = (doctorData['yearsExperience'] ?? '5+').toString();
                             final imgUrl = (doctorData['profileImageUrl'] ?? doctorData['imageUrl'] ?? doctorData['doctorImageUrl'] ?? '').toString();
 
+
                             // 🛠️ التعديل السحري: تمرير رابط الصورة للدالة التلقائية لتظهر فوراً!
                             ImageProvider doctorPhoto = _parseAvatar(imgUrl);
 
@@ -481,52 +482,69 @@ class MyDoctorScreen extends StatelessWidget {
         final docs = snapshot.data?.docs ?? [];
         if (docs.isEmpty) {
           return Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFE9F6F5),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Text(
-              'No upcoming appointments',
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+                color: const Color(0xFFE9F6F5),
+                borderRadius: BorderRadius.circular(16)),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline, color: Colors.grey, size: 20),
+                const SizedBox(width: 8),
+                Text('no_appointments'.tr().isNotEmpty ? 'no_appointments'.tr() : 'لا توجد مواعيد قادمة حالياً',
+                    style: const TextStyle(color: Colors.grey, fontSize: 13, fontWeight: FontWeight.w500)),
+              ],
             ),
           );
         }
-
         final apptData = docs.first.data() as Map<String, dynamic>;
-        final timeStr = (apptData['time'] ?? apptData['date'] ?? 'Upcoming')
-            .toString();
+
+        final String day = (apptData['apptDay'] ?? '').toString();
+        final String time = (apptData['apptTime'] ?? '').toString();
+        final String timeStr = (day.isNotEmpty && time.isNotEmpty) ? '$day : $time' : (apptData['time'] ?? 'Upcoming').toString();
+
+        final apptType = (apptData['type'] ?? 'Consultation').toString();
 
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFE9F6F5),
-            borderRadius: BorderRadius.circular(16),
-          ),
+              color: const Color(0xFFE9F6F5),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: kTeal.withOpacity(0.12))),
           child: Row(
             children: [
               const CircleAvatar(
                 radius: 22,
                 backgroundColor: Color(0xFFD5EEEC),
-                child: Icon(Icons.event, color: kTeal),
+                child: Icon(Icons.access_time_filled_rounded, color: kTeal, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+
                     Text(
-                      timeStr,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: kDark,
-                      ),
+                      '${'appointment_time'.tr().isNotEmpty ? 'appointment_time'.tr() : 'موعد الحجز:'} $timeStr',
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: kDark, fontSize: 15),
                     ),
-                    const Text(
-                      'Scheduled Appointment',
-                      style: TextStyle(color: Colors.grey),
+                    const SizedBox(height: 4),
+                    Text(
+                        apptType,
+                        style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w500)
                     ),
                   ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Confirmed',
+                  style: TextStyle(color: Colors.green, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -535,4 +553,5 @@ class MyDoctorScreen extends StatelessWidget {
       },
     );
   }
+
 }

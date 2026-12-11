@@ -1330,7 +1330,7 @@ class PatientDashboard extends StatelessWidget {
       stream: FirebaseFirestore.instance
           .collection('appointments')
           .where('patientId', isEqualTo: patientId)
-          .where('doctorId', isEqualTo: doctorId) // 🛠️ الفلترة السحرية لمنع التكرار
+          .where('doctorId', isEqualTo: doctorId)
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -1339,7 +1339,6 @@ class PatientDashboard extends StatelessWidget {
 
         final docs = snapshot.data?.docs ?? [];
 
-        // إذا لم يكن هناك موعد محجوز مع هذا الدكتور بالتحديد
         if (docs.isEmpty) {
           return Row(
             children: [
@@ -1353,16 +1352,23 @@ class PatientDashboard extends StatelessWidget {
           );
         }
 
-        // جلب توقيت أحدث موعد مع هذا الدكتور بالتحديد
         final apptData = docs.first.data() as Map<String, dynamic>;
-        final timeStr = (apptData['time'] ?? apptData['date'] ?? 'Upcoming').toString();
+        final String day = (apptData['apptDay'] ?? '').toString();
+        final String time = (apptData['apptTime'] ?? '').toString();
+
+        String displayTime = 'Upcoming';
+        if (day.isNotEmpty && time.isNotEmpty) {
+          displayTime = '$day : $time';
+        } else {
+          displayTime = (apptData['time'] ?? apptData['date'] ?? 'Upcoming').toString();
+        }
 
         return Row(
           children: [
             const Icon(Icons.calendar_month, size: 14, color: kTeal),
             const SizedBox(width: 4),
             Text(
-              timeStr,
+              displayTime,
               style: const TextStyle(color: kTeal, fontSize: 13, fontWeight: FontWeight.bold),
             ),
           ],
@@ -1370,6 +1376,7 @@ class PatientDashboard extends StatelessWidget {
       },
     );
   }
+
 
 
   Widget _quickActions(BuildContext context, String doctorId, String patientId,) {
