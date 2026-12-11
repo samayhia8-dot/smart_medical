@@ -120,5 +120,6 @@
   "arabic_english": "Arabic • English",
   "scheduled_appointment": "Scheduled Appointment",
   "doctor_support_msg": "Your doctor is here to support your health journey.\nDon't hesitate to reach out with any questions or concerns.",
-  "appointment_time": "Appointment Time:"
+  "appointment_time": "Appointment Time:",
+  "search_hint": "Search"
 }

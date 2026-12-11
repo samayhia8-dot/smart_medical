@@ -123,5 +123,6 @@
   "arabic_english": "العربية • الإنجليزية",
   "scheduled_appointment": "موعد مجدول",
   "doctor_support_msg": "طبيبك هنا لدعم رحلتك الصحية.\nلا تتردد في التواصل لأي استفسار أو مخاوف.",
-  "appointment_time": "موعد الحجز:"
+  "appointment_time": "موعد الحجز:",
+  "search_hint": "بحث"
 }

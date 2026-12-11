@@ -83,5 +83,6 @@
   "email_address": "Email Address",
   "not_specified": "Not specified",
   "are_you_sure_delete_appointment": "Are you sure delete appointment ?",
-  "confirm_delete": "Confirm Delete"
+  "confirm_delete": "Confirm Delete",
+  "search_hint": "Search"
 }
