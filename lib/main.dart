@@ -4,11 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:smart_medication_system/firebase_options.dart';
 
 import 'package:smart_medication_system/services/API/apiposts_Service.dart';
+import 'package:smart_medication_system/services/notification_service.dart';
 import 'Cubit/post_cubit.dart';
 import 'Navigation_routes.dart';
 
-import 'package:smart_medication_system/screens/patient_profile_screen.dart';
-import 'package:smart_medication_system/screens/doctor_profile_screen.dart';
 import 'package:smart_medication_system/screens/doctor/doctor_translator.dart';
 import 'package:smart_medication_system/screens/patient/patient_translator.dart';
 
@@ -19,6 +18,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
+  await NotificationService().initialize();
   await DoctorTranslator.init();
   await PatientTranslator.init();
 

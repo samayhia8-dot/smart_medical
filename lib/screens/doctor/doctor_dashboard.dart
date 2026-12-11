@@ -7,6 +7,7 @@ import 'package:smart_medication_system/screens/Id.dart';
 import 'package:smart_medication_system/screens/chat_screen.dart';
 
 import 'doctor_translator.dart';
+import '../../widgets/notification_icon_button.dart';
 
 const kTeal = Color(0xFF009C9C);
 const kBlue = Color(0xFF0A5BA5);
@@ -116,16 +117,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ],
               ),
             ),
-            Stack(
-              children: const [
-                Icon(Icons.notifications_none, size: 30, color: kBlue),
-                Positioned(
-                  right: 4,
-                  top: 2,
-                  child: CircleAvatar(radius: 4.5, backgroundColor: Colors.redAccent),
-                ),
-              ],
-            ),
+            const NotificationIconButton(iconColor: kBlue, size: 28),
             const SizedBox(width: 12),
             CircleAvatar(
               radius: 24,

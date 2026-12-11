@@ -63,6 +63,7 @@ class _ChatScreenState extends State<ChatScreen> {
         patientId: widget.patientId,
         doctorId: widget.doctorId,
         receiverId: receiverId,
+        otherUserName: widget.otherUserName,
         text: text,
       );
 
@@ -82,6 +83,7 @@ class _ChatScreenState extends State<ChatScreen> {
         patientId: widget.patientId,
         doctorId: widget.doctorId,
         receiverId: receiverId,
+        otherUserName: widget.otherUserName,
       );
     } catch (e) {
       _showMessage('Could not upload attachment: $e');
@@ -89,6 +91,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _showMessage(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
@@ -97,7 +100,8 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _openFile(String url) async {
     final uri = Uri.tryParse(url);
 
-    if (uri == null || !await launchUrl(uri)) {
+    if (uri == null ||
+        !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
       _showMessage('Could not open this file');
     }
   }
@@ -154,8 +158,15 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const Center(
-                    child: Text('Something went wrong'),
+                  debugPrint('Messages stream error: ${snapshot.error}');
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Something went wrong\n${snapshot.error}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   );
                 }
 
@@ -195,10 +206,12 @@ class _ChatScreenState extends State<ChatScreen> {
                     final data = messages[index].data();
                     final isMe = data['senderId'] == currentUid;
 
+                    final textColor =
+                    isMe ? Colors.white : const Color(0xFF14295B);
+
                     return Align(
-                      alignment: isMe
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
+                      alignment:
+                      isMe ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
                         constraints: BoxConstraints(
                           maxWidth: MediaQuery.of(context).size.width * 0.78,
@@ -206,9 +219,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         margin: const EdgeInsets.symmetric(vertical: 6),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isMe
-                              ? const Color(0xFF3B8FD6)
-                              : Colors.white,
+                          color:
+                          isMe ? const Color(0xFF3B8FD6) : Colors.white,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
@@ -218,11 +230,9 @@ class _ChatScreenState extends State<ChatScreen> {
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  data['text'],
+                                  data['text'].toString(),
                                   style: TextStyle(
-                                    color: isMe
-                                        ? Colors.white
-                                        : const Color(0xFF14295B),
+                                    color: textColor,
                                     fontSize: 15,
                                   ),
                                 ),
@@ -234,15 +244,15 @@ class _ChatScreenState extends State<ChatScreen> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.attach_file,
-                                      color: Colors.white,
+                                      color: textColor,
                                     ),
                                     Flexible(
                                       child: Text(
                                         data['fileName'] ?? 'Attachment',
-                                        style: const TextStyle(
-                                          color: Colors.white,
+                                        style: TextStyle(
+                                          color: textColor,
                                           decoration:
                                           TextDecoration.underline,
                                         ),
@@ -260,9 +270,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                   _formatTime(data['createdAt']),
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: isMe
-                                        ? Colors.white70
-                                        : Colors.grey,
+                                    color:
+                                    isMe ? Colors.white70 : Colors.grey,
                                   ),
                                 ),
                                 if (isMe) ...[

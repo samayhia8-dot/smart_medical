@@ -163,8 +163,8 @@ class _DoctorRegistrationScreenState
 
       Navigator.pushNamedAndRemoveUntil(
         context,
-        '/DoctorDashboard',
-        (route) => false,
+        '/doctorLogin',
+            (route) => route.isFirst,
       );
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -452,7 +452,7 @@ class _DoctorRegistrationScreenState
                     },
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 36),
 
                   field(
                     icon: Icons.lock_outline,
@@ -484,7 +484,7 @@ class _DoctorRegistrationScreenState
                     },
                   ),
 
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 36),
 
                   SizedBox(
                     width: double.infinity,

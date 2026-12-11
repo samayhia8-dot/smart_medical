@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../Firebase/firestore/posts_interactioons.dart';
+import '../services/notification_service.dart';
 
 class AddPostSheet extends StatefulWidget {
   const AddPostSheet({super.key});
@@ -30,7 +31,14 @@ class _AddPostSheetState extends State<AddPostSheet> {
 
     try {
       await service.addDoctorPost(title, text);
-      if (mounted)Navigator.pop(context, true);
+
+      final doctorName = await service.getUserName();
+      await NotificationService().notifyAllPatientsAboutNewPost(
+        doctorName: doctorName,
+        postTitle: title,
+      );
+
+      if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) setState(() => saving = false);
     }
@@ -46,11 +54,11 @@ class _AddPostSheetState extends State<AddPostSheet> {
         fillColor: Colors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Color(0xFFD5EAF4)),
+          borderSide: const BorderSide(color: Color(0xFFD5EAF4)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Color(0xFF1AA6B0), width: 1.5),
+          borderSide: const BorderSide(color: Color(0xFF1AA6B0), width: 1.5),
         ),
       ),
     );
@@ -63,8 +71,8 @@ class _AddPostSheetState extends State<AddPostSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 28),
-        decoration: BoxDecoration(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -78,7 +86,7 @@ class _AddPostSheetState extends State<AddPostSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
+            const Row(
               children: [
                 Icon(Icons.edit_note, color: Color(0xFF1AA6B0), size: 28),
                 SizedBox(width: 8),
@@ -92,40 +100,40 @@ class _AddPostSheetState extends State<AddPostSheet> {
                 ),
               ],
             ),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             field(titleController, 'Title', 1),
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             field(textController, 'Write your post...', 6),
-            SizedBox(height: 20),
+            const SizedBox(height: 20),
             GestureDetector(
               onTap: () {
                 if (!saving) publish();
               },
               child: Container(
                 width: double.infinity,
-                padding: EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: Color(0xFF1AA6B0),
+                  color: const Color(0xFF1AA6B0),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Center(
                   child: saving
-                      ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2,
-                    ),
-                  )
-                      : Text(
-                    'Publish',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          'Publish',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                 ),
               ),
             ),

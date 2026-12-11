@@ -7,6 +7,8 @@ import 'package:smart_medication_system/screens/chatai_screen.dart';
 
 import 'patient_translator.dart';
 import '../chat_screen.dart';
+import '../../widgets/notification_icon_button.dart';
+import '../../services/notification_service.dart';
 
 const kTeal = Color(0xFF009C9C);
 const kDark = Color(0xFF0D4A57);
@@ -155,23 +157,7 @@ class PatientDashboard extends StatelessWidget {
             ],
           ),
         ),
-        Stack(
-          children: [
-            const Icon(Icons.notifications_none, size: 30, color: kTeal),
-            Positioned(
-              right: 4,
-              top: 2,
-              child: Container(
-                width: 9,
-                height: 9,
-                decoration: const BoxDecoration(
-                  color: Colors.redAccent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ],
-        ),
+        const NotificationIconButton(iconColor: kTeal, size: 28),
         const SizedBox(width: 10),
         CircleAvatar(radius: 20, backgroundImage: patientPhoto),
       ],
@@ -623,6 +609,12 @@ class PatientDashboard extends StatelessWidget {
                                       'takenCount': newTakenCount,
                                       'nextDoseAt': Timestamp.fromDate(nextDoseTime),
                                     });
+
+                                    await NotificationService().scheduleMedicationReminder(
+                                      medicationId: docId,
+                                      medicationName: name,
+                                      scheduledDate: nextDoseTime,
+                                    );
                                   }
                                 }
                                     : null,
@@ -762,7 +754,7 @@ class PatientDashboard extends StatelessWidget {
                     // حساب توقيت أول جرعة قادمة (تلقائياً بعد عدد الساعات المحددة من الآن)
                     final DateTime firstDoseTime = DateTime.now().add(Duration(hours: intervalHours));
 
-                    await FirebaseFirestore.instance
+                    final medDoc = await FirebaseFirestore.instance
                         .collection('patients')
                         .doc(patientId)
                         .collection('medications')
@@ -770,10 +762,16 @@ class PatientDashboard extends StatelessWidget {
                       'name': medName,
                       'timesPerDay': timesPerDay,
                       'intervalHours': intervalHours,
-                      'status': 'Upcoming', // الجرعة القادمة ولم تؤخذ بعد
-                      'nextDoseAt': Timestamp.fromDate(firstDoseTime), // حفظ ميعاد الجرعة بدقة
+                      'status': 'Upcoming',
+                      'nextDoseAt': Timestamp.fromDate(firstDoseTime),
                       'createdAt': FieldValue.serverTimestamp(),
                     });
+
+                    await NotificationService().scheduleMedicationReminder(
+                      medicationId: medDoc.id,
+                      medicationName: medName,
+                      scheduledDate: firstDoseTime,
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: kTeal,
