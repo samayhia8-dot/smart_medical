@@ -217,7 +217,6 @@ class NotificationService {
     Map<String, DocumentSnapshot<Map<String, dynamic>>> allDocs = {};
 
     void emitMerged() {
-      // إزالة أي تكرار بناءً على العنوان والمحتوى والدقيقة أو معرف المستند
       final Map<String, DocumentSnapshot<Map<String, dynamic>>> uniqueMap = {};
 
       for (var doc in allDocs.values) {
@@ -269,6 +268,7 @@ class NotificationService {
     StreamSubscription? sub1;
     StreamSubscription? sub2;
     StreamSubscription? sub3;
+    StreamSubscription? sub4;
 
     controller = StreamController<List<DocumentSnapshot<Map<String, dynamic>>>>.broadcast(
       onListen: () {
@@ -317,11 +317,26 @@ class NotificationService {
               },
               onError: (_) => emitMerged(),
             );
+
+        sub4 = _firestore
+            .collection('notifications')
+            .where('type', isEqualTo: 'post')
+            .snapshots()
+            .listen(
+              (snap) {
+                for (var doc in snap.docs) {
+                  allDocs[doc.id] = doc;
+                }
+                emitMerged();
+              },
+              onError: (_) => emitMerged(),
+            );
       },
       onCancel: () {
         sub1?.cancel();
         sub2?.cancel();
         sub3?.cancel();
+        sub4?.cancel();
       },
     );
 
@@ -385,31 +400,55 @@ class NotificationService {
     }
   }
 
-  /// 2. إشعارات منشورات الأطباء لجميع المرضى
+  /// 2. إشعارات منشورات الأطباء لجميع المرضى وللطبيب نفسه
   Future<void> notifyAllPatientsAboutNewPost({
     required String doctorName,
     required String postTitle,
   }) async {
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    final postId = 'post_${DateTime.now().millisecondsSinceEpoch}';
+
+    // 1. إشعارات للطبيب نفسه تؤكد النشر
+    if (currentUid != null) {
+      await sendNotification(
+        userId: currentUid,
+        title: 'تم نشر المنشور بنجاح 🚀',
+        body: 'تم نشر منشورك: "$postTitle"',
+        type: 'post',
+        notifId: '${postId}_doctor',
+      );
+    }
+
+    // 2. إشعار عام في الفايرستور يصل لجميع المرضى
+    try {
+      await _firestore.collection('notifications').doc(postId).set({
+        'userId': 'all_patients',
+        'title': 'منشور طبي جديد 🩺',
+        'body': 'نشر د. $doctorName منشوراً جديداً: "$postTitle"',
+        'type': 'post',
+        'isRead': false,
+        'createdAt': Timestamp.now(),
+      }, SetOptions(merge: true));
+    } catch (_) {}
+
+    // 3. إرسال إشعار لكل مريض
     try {
       final snapshot = await _firestore.collection('patients').get();
 
       for (var doc in snapshot.docs) {
-        await sendNotification(
-          userId: doc.id,
-          title: 'منشور طبي جديد 🩺',
-          body: 'نشر د. $doctorName منشوراً جديداً: "$postTitle"',
-          type: 'post',
-        );
+        if (doc.id != currentUid) {
+          await sendNotification(
+            userId: doc.id,
+            title: 'منشور طبي جديد 🩺',
+            body: 'نشر د. $doctorName منشوراً جديداً: "$postTitle"',
+            type: 'post',
+            notifId: '${postId}_${doc.id}',
+          );
+        }
       }
     } catch (e) {
-      debugPrint('Error notifying patients about new post: $e');
+      debugPrint('Error notifying individual patients: $e');
     }
-
-    await showLocalNotification(
-      id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title: 'تم نشر المنشور 🚀',
-      body: 'تم نشر منشورك بنجاح!',
-    );
   }
 
   /// 3. إشعار عند إرسال رسالة شات جديدة
