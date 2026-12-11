@@ -110,6 +110,7 @@
   "taken_status": "Taken",
   "hours": "hours",
   "minutes": "minutes",
-  "are_you_sure_delete_doctor": "are you sure delete doctor ?",
+  "are_you_sure_delete_doctor": "Are you sure delete doctor ?",
   "confirm_delete": "Confirm Delete"
+
 }

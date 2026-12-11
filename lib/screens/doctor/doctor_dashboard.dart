@@ -12,6 +12,7 @@ const kTeal = Color(0xFF009C9C);
 const kBlue = Color(0xFF0A5BA5);
 const kBg = Color(0xFFF2FCFC);
 
+
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({super.key});
 
@@ -39,23 +40,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
-          // child: Column(
-          //   children: [
-          //     _header(),
-          //     const SizedBox(height: 12),
-          //     const UserIdWidget(
-          //       collectionName: 'doctors',
-          //     ),
-          //     _welcomeCard(),
-          //     const SizedBox(height: 12),
-          //     if (uid.isNotEmpty) _statsRow(uid),
-          //     const SizedBox(height: 14),
-          //     _appointmentsCard(),
-          //     const SizedBox(height: 14),
-          //     _quickActionsCard(),
-          //     const SizedBox(height: 14),
-          //   ],
-          // ),
+
           child: Column(
             children: [
               _header(),
@@ -468,11 +453,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     );
   }
 
-
-
-
-
-
   Widget _statCard(IconData icon, String title, String number, String sub) {
     return Expanded(
       child: Container(
@@ -502,7 +482,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       ),
     );
   }
-
 
   Widget _appointmentsCard() {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -561,8 +540,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   void _showAddAppointmentBottomSheet(BuildContext context, String doctorId) {
     final patientNameController = TextEditingController();
     final patientIdController = TextEditingController();
-    final timeController = TextEditingController();
-    final typeController = TextEditingController();
+    final dayController = TextEditingController(); // حقل اليوم الجديد
+    final timeController = TextEditingController(); // حقل الساعة الجديد
 
     showModalBottomSheet(
       context: context,
@@ -596,7 +575,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kBlue),
               ),
               const SizedBox(height: 16),
-              // حقل اسم المريض
               TextField(
                 controller: patientNameController,
                 decoration: InputDecoration(
@@ -607,7 +585,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ),
               ),
               const SizedBox(height: 12),
-              // حقل معرف المريض ID
               TextField(
                 controller: patientIdController,
                 decoration: InputDecoration(
@@ -618,29 +595,35 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ),
               ),
               const SizedBox(height: 12),
-              // حقل وقت وتاريخ الموعد
-              TextField(
-                controller: timeController,
-                decoration: InputDecoration(
-                  labelText: 'Time & Date (e.g., 10:30 PM, 14 Dec)',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // حقل نوع الكشف (استشارة، كشف جديد)
-              TextField(
-                controller: typeController,
-                decoration: InputDecoration(
-                  labelText: 'Appointment Type (e.g., Consultation)',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+              // صف أفقي يحتوي على حقل اليوم وحقل الساعة منفصلين جنب بعض
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: dayController,
+                      decoration: InputDecoration(
+                        labelText: 'Day (e.g., 14 Dec)',
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: timeController,
+                      decoration: InputDecoration(
+                        labelText: 'Time (e.g., 10:30 PM)',
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
-              // زر حفظ الموعد في الفايربيز
               SizedBox(
                 width: double.infinity,
                 height: 48,
@@ -648,23 +631,25 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                   onPressed: () async {
                     final pName = patientNameController.text.trim();
                     final pId = patientIdController.text.trim();
+                    final apptDay = dayController.text.trim();
                     final apptTime = timeController.text.trim();
-                    final apptType = typeController.text.trim();
 
-                    if (pName.isEmpty || apptTime.isEmpty) return;
+                    if (pName.isEmpty || apptDay.isEmpty || apptTime.isEmpty) return;
 
-                    Navigator.pop(context); // إغلاق القائمة السفلية
+                    Navigator.pop(context);
 
-                    // حفظ بيانات الموعد الجديد مباشرة في كولكشن المواعيد العام للتطبيق
+                    // حفظ البيانات مقسمة بدقة متناهية مع حذف حقل الـ type
                     await FirebaseFirestore.instance
                         .collection('appointments')
                         .add({
                       'doctorId': doctorId,
                       'patientId': pId,
+                      'id': pId,
                       'patientName': pName,
-                      'time': apptTime,
-                      'type': apptType,
-                      'status': 'Confirmed', // الموعد مؤكد تلقائياً طالما أضافه الدكتور بنفسه
+                      'name': pName,
+                      'apptDay': apptDay,   // حفظ حقل اليوم مستقل
+                      'apptTime': apptTime, // حفظ حقل الساعة مستقل
+                      'status': 'Confirmed',
                       'createdAt': FieldValue.serverTimestamp(),
                     });
                   },
@@ -716,7 +701,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           );
         }
 
-        // الترتيب اليدوي السريع من الأحدث للأقدم
+        // الترتيب اليدوي من الأحدث للأقدم
         var sortedDocs = List.from(docs);
         sortedDocs.sort((a, b) {
           final dataA = a.data() as Map<String, dynamic>;
@@ -728,15 +713,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           return t2.compareTo(t1);
         });
 
-        // 🛠️ تحديد ارتفاع ثابت ومحكوم عشان المواعيد تعمل سكرول جوة الكارت نفسه ↕️
+        // ارتفاع محكم ومناسب يستوعب تنظيم الأسطر الجديد مع السكرول التلقائي الناعم
         return SizedBox(
-          height: 180,
+          height: 240,
           child: ListView.builder(
             shrinkWrap: true,
-            physics: const BouncingScrollPhysics(), // سكرول داخلي ناعم ومطاطي
+            physics: const BouncingScrollPhysics(),
             itemCount: sortedDocs.length,
             itemBuilder: (context, index) {
-              final data = sortedDocs[index].data() as Map<String, dynamic>;
+              final doc = sortedDocs[index];
+              final data = doc.data() as Map<String, dynamic>;
+
+              data['appointmentDocId'] = doc.id;
+
               return _appointmentRow(data);
             },
           ),
@@ -748,10 +737,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 
 
   Widget _appointmentRow(Map<String, dynamic> a) {
+    final apptDocId = (a['appointmentDocId'] ?? '').toString();
     final status = (a['status'] ?? 'Confirmed').toString();
     final patientId = (a['patientId'] ?? a['id'] ?? '').toString();
-    final time = (a['time'] ?? '').toString();
-    final type = (a['type'] ?? 'Consultation').toString();
+
+    // القراءة المباشرة والمؤمنة للحقول الجديدة المنفصلة من الفايربيز
+    final dayPart = (a['apptDay'] ?? a['time'] ?? '').toString();
+    final hourPart = (a['apptTime'] ?? '--:--').toString();
+
     final savedName = (a['patientName'] ?? a['name'] ?? 'Patient').toString();
 
     Color statusColor = Colors.green;
@@ -768,90 +761,118 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         final patientName = (patientData['fullName'] ?? patientData['name'] ?? savedName).toString();
         final imgUrl = (patientData['profileImageUrl'] ?? patientData['imageUrl'] ?? '').toString();
 
-        // استخدام دالة البارسينج المعتمدة عندك لقراءة صورة المريض بالشكل الصحيح
         final ImageProvider patientPhoto = _parseAvatar(imgUrl);
 
         final tagId = patientId.isNotEmpty && patientId.length > 5
             ? '#P-${patientId.substring(0, 5).toUpperCase()}'
             : '#P-NEW';
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10, left: 2, right: 2),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF4FAFA),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: kTeal.withOpacity(0.05)),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: Colors.grey[200],
-                backgroundImage: patientPhoto, // عرض الصورة المصلحة للمريض
+        return Stack(
+          children: [
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12, left: 2, right: 2),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4FAFA),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: kTeal.withOpacity(0.06)),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      patientName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: kBlue, fontSize: 15),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text(
-                          tagId,
-                          style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(width: 3, height: 3, decoration: const BoxDecoration(color: Colors.grey, shape: BoxShape.circle)),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            time,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: kTeal),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    type,
-                    style: const TextStyle(fontSize: 11, color: kBlue, fontWeight: FontWeight.w600),
+                  // الصف الأول: الصورة الشخصية والحالة فقط (تم مسح حقل الـ type)
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: Colors.grey[200],
+                        backgroundImage: patientPhoto,
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: statusColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          status.tr().isNotEmpty ? status.tr() : status,
+                          style: TextStyle(fontSize: 10, color: statusColor, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Name: الاسم
+                  Row(
+                    children: [
+                      const Text('Name: ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 13)),
+                      Expanded(
+                        child: Text(patientName, style: const TextStyle(fontWeight: FontWeight.bold, color: kBlue, fontSize: 14)),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      status.tr().isNotEmpty ? status.tr() : status,
-                      style: TextStyle(fontSize: 10, color: statusColor, fontWeight: FontWeight.bold),
-                    ),
+
+                  // ID: المعرف وجنبه زر النسخ
+                  Row(
+                    children: [
+                      const Text('ID: ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 13)),
+                      Text(tagId, style: const TextStyle(fontWeight: FontWeight.w600, color: kBlue, fontSize: 13)),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: patientId));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${'id_copied'.tr().isNotEmpty ? 'id_copied'.tr() : 'تم نسخ معرف المريض!'} 📋'),
+                              duration: const Duration(seconds: 1),
+                              backgroundColor: kTeal,
+                            ),
+                          );
+                        },
+                        child: Icon(Icons.copy, size: 13, color: kTeal.withOpacity(0.7)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Day: اليوم
+                  Row(
+                    children: [
+                      const Text('Day: ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 13)),
+                      Text(dayPart, style: const TextStyle(fontWeight: FontWeight.w600, color: kBlue, fontSize: 13)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Time: الساعة
+                  Row(
+                    children: [
+                      const Text('Time: ', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 13)),
+                      Text(hourPart, style: const TextStyle(fontWeight: FontWeight.bold, color: kTeal, fontSize: 13)),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
-            ],
-          ),
+            ),
+
+            // أيقونة الحذف ثابتة في مكانها بالأعلى على الجنب
+            PositionedDirectional(
+              end: 12,
+              top: 12,
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 22),
+                onPressed: () {
+                  _showDeleteAppointmentDialog(context, apptDocId, patientName);
+                },
+              ),
+            ),
+          ],
         );
       },
     );
@@ -859,6 +880,51 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 
 
 
+  void _showDeleteAppointmentDialog(BuildContext context, String apptId, String patientName) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 26),
+              const SizedBox(width: 8),
+              Text(
+                'confirm_delete'.tr().isNotEmpty ? 'confirm_delete'.tr() : 'تأكيد الحذف',
+                style: const TextStyle(fontWeight: FontWeight.bold, color: kBlue),
+              ),
+            ],
+          ),
+          content: Text(
+            'are_you_sure_delete_appointment'.tr(),
+            style: const TextStyle(fontSize: 14, color: Colors.black87),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('cancel'.tr().isNotEmpty ? 'cancel'.tr() : 'إلغاء', style: TextStyle(color: Colors.grey[600], fontWeight: FontWeight.bold)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(context); // إغلاق الصندوق
+                if (apptId.isNotEmpty) {
+                  // حذف الموعد المحدد فوراً من الفايربيز
+                  await FirebaseFirestore.instance.collection('appointments').doc(apptId).delete();
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: Text('delete'.tr().isNotEmpty ? 'delete'.tr() : 'حذف', style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
 
   Widget _quickActionsCard() {

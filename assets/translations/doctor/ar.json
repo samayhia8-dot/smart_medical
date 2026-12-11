@@ -81,5 +81,7 @@
   "contact_info": "معلومات التواصل",
   "phone_number": "رقم الهاتف",
   "email_address": "البريد الإلكتروني",
-  "not_specified": "غير محدد"
+  "not_specified": "غير محدد",
+  "are_you_sure_delete_appointment": "هل انت متأكد من حذف الموعد",
+  "confirm_delete": "تأكيد الحذف"
 }

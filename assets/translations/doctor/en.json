@@ -81,5 +81,7 @@
   "contact_info": "Contact Information",
   "phone_number": "Phone Number",
   "email_address": "Email Address",
-  "not_specified": "Not specified"
+  "not_specified": "Not specified",
+  "are_you_sure_delete_appointment": "Are you sure delete appointment ?",
+  "confirm_delete": "Confirm Delete"
 }
