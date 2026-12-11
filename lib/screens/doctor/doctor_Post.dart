@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../Cubit/post_cubit.dart';
 import '../../widgets/PostCard.dart';
 import '../../widgets/add_post.dart';
+import '../../widgets/notification_icon_button.dart';
 import 'package:smart_medication_system/screens/doctor/doctor_translator.dart';
 
 class DoctorPost extends StatefulWidget {
@@ -122,30 +123,8 @@ class _DoctorPostState extends State<DoctorPost> {
                 ],
               ),
               actions: [
-                Stack(
-                  alignment: Alignment.topRight,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 10, right: 4),
-                      child: Icon(Icons.notifications_none_rounded,
-                          color: Color(0xFF1AA6B0), size: 25),
-                    ),
-                    if (hasNotifications)
-                      Positioned(
-                        right: 6,
-                        top: 10,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: Colors.redAccent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 12),
+                const NotificationIconButton(iconColor: Color(0xFF1AA6B0), size: 25),
+                const SizedBox(width: 4),
                 _userAvatarWidget(),
                 const SizedBox(width: 12),
               ],

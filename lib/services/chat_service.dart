@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
+import 'notification_service.dart';
 
 class ChatService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -48,7 +49,6 @@ class ChatService {
 
     final isDoctor = user.uid == doctorId;
 
-    // نقرأ اسم المستخدم الحالي فقط من وثيقته هو (القواعد بتسمح بكده)
     final myName = await _getName(isDoctor ? 'doctors' : 'patients', user.uid);
 
     final patientName = isDoctor ? otherUserName : myName;
@@ -98,6 +98,15 @@ class ChatService {
     );
 
     await batch.commit();
+
+    try {
+      await NotificationService().notifyChatReceiver(
+        receiverId: receiverId,
+        senderName: myName,
+        messageText: cleanText,
+        messageId: messageRef.id,
+      );
+    } catch (_) {}
   }
 
   Future<String> _getName(String collection, String uid) async {
@@ -150,7 +159,6 @@ class ChatService {
     final chatRef =
     _firestore.collection('chats').doc(chatId(patientId, doctorId));
 
-    // لو الشات لسه متعملش مفيش حاجة تتعلم كمقروءة
     final chatDoc = await chatRef.get();
     if (!chatDoc.exists) return;
 

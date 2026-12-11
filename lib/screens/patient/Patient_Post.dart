@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../Cubit/post_cubit.dart';
 import '../../widgets/wave_appbar.dart';
 import '../../widgets/PostCard.dart';
+import '../../widgets/notification_icon_button.dart';
 import 'patient_translator.dart';
 
 class posts extends StatefulWidget {
@@ -129,30 +130,8 @@ class _postsState extends State<posts> {
                 ],
               ),
               actions: [
-                Stack(
-                  alignment: Alignment.topRight,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 10, right: 4),
-                      child: Icon(Icons.notifications_none_rounded,
-                          color: Colors.white, size: 25),
-                    ),
-                    if (hasNotifications)
-                      Positioned(
-                        right: 6,
-                        top: 10,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: Colors.redAccent,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 12),
+                const NotificationIconButton(iconColor: Colors.white, size: 25),
+                const SizedBox(width: 8),
                 _userAvatarWidget(),
                 const SizedBox(width: 12),
               ],

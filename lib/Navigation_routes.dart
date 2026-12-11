@@ -9,6 +9,7 @@ import 'package:smart_medication_system/screens/login/doctor_registration.dart';
 import 'package:smart_medication_system/screens/login/patient_login.dart';
 import 'package:smart_medication_system/screens/login/patient_registration_screen.dart';
 import 'package:smart_medication_system/screens/messages_screen.dart';
+import 'package:smart_medication_system/screens/notifications_screen.dart';
 import 'package:smart_medication_system/screens/patient/Patient_Post.dart';
 import 'package:smart_medication_system/screens/patient/patient_bottom_navigation.dart';
 import 'package:smart_medication_system/screens/patient/patient_emergency_screen.dart';
@@ -38,4 +39,5 @@ final Map<String, WidgetBuilder> navigationRoutes = {
   '/patientSetting': (context) => const PatientSettingsScreen(),
   '/doctorprofile': (context) => DoctorProfileScreen(),
   '/DoctorDashboard': (context) => MainScreen(),
+  '/notifications': (context) => const NotificationsScreen(),
 };
